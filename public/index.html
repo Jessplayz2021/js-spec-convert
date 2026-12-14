@@ -25,103 +25,191 @@
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17.5 5-5 4 4 2.5-2.5 4.5 4.5"/></symbol>
   <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/></symbol>
   <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v11.5a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M13.5 3.5v4h4M8.5 12h7M8.5 15.5h7"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m10 8.8 5 3.2-5 3.2Z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8.2 6h7.6M6 8.2v7.6M7.6 7.6l8.8 8.8"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v11.5a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M13.5 3.5v4h4"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M8.5 6.5V5A1.5 1.5 0 0 1 10 3.5h5.5l4 4V17a1.5 1.5 0 0 1-1.5 1.5h-1.5"/><path d="M5.5 6.5h6l3.5 3.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5V8a1.5 1.5 0 0 1 1.5-1.5Z"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></symbol>
   <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M12 3.5v2m0 2v2m0 2v2"/><rect x="10.5" y="13.5" width="3" height="3.5" rx="0.8"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M4 20h16M7 20V9m5 11V5m5 15v-8"/></symbol>
+  <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M7.5 18.5H17a4 4 0 0 0 1.2-7.8 6 6 0 0 0-9.9-3.6M5.6 9.4A4.5 4.5 0 0 0 7 18.4"/><path d="m3.5 3.5 17 17"/></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top">
-  <div class="brand">
-    <svg class="ico brand-ico" aria-hidden="true"><use href="#i-swap"/></svg>
-    <div>
-      <h1>JS SPEC // CONVERT</h1>
-      <p class="tagline">Images, data and text, converted on this device.</p>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="CONVERT">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">C<span>.</span></div>
+      <div class="brand-text"><strong>JS SPEC</strong><span>CONVERT <i id="brand-version"></i></span></div>
     </div>
-  </div>
-  <p class="private-badge" title="Files are read and converted by this page. Nothing is uploaded, not even to the PC CONVERT runs on.">
-    <svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>
-    <span>Files never leave this device</span>
-  </p>
-</header>
-
-<div id="ios-tip" class="ios-tip" role="dialog" aria-labelledby="ios-tip-text" hidden>
-  <p id="ios-tip-text">Install CONVERT: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p>
-  <button type="button" id="ios-tip-close" class="btn ghost small">Got it</button>
-</div>
-
-<main id="main" tabindex="-1">
-  <section class="panel" aria-labelledby="files-heading">
-    <div class="panel-head">
-      <h2 id="files-heading"><span class="step">1</span> Files</h2>
-      <button type="button" id="clear-files" class="btn ghost small" hidden>Clear all</button>
+    <div class="workspace" id="side-status">
+      <span class="pip" aria-hidden="true"></span>
+      <div><strong id="side-state">READY</strong><small id="side-note">Feed me a file.</small></div>
     </div>
-
-    <label id="drop" class="drop" for="file-input">
-      <svg class="ico drop-ico" aria-hidden="true"><use href="#i-upload"/></svg>
-      <span class="drop-main"><strong>Drop files here</strong> or <span class="linkish">choose files</span></span>
-      <span class="drop-sub">You can also paste a file, a picture or some text (Ctrl+V). Up to 100 MB each.</span>
-      <input id="file-input" type="file" multiple class="sr-only" />
-    </label>
-
-    <ul id="file-list" class="file-list" aria-label="Files to convert"></ul>
-  </section>
-
-  <section class="panel" aria-labelledby="target-heading" id="target-panel" hidden>
-    <div class="panel-head">
-      <h2 id="target-heading"><span class="step">2</span> Convert to</h2>
+    <p class="nav-label">CONVERT</p>
+    <nav class="nav" aria-label="Converter">
+      <a class="nav-item active" href="#machine"><svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg><span>Convert a file</span></a>
+      <a class="nav-item" href="#map"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span>What can it become</span></a>
+    </nav>
+    <p class="nav-label nav-label-second">FORMATS</p>
+    <nav class="nav" id="family-nav" aria-label="Format families"></nav>
+    <div class="sidebar-bottom">
+      <div class="side-head"><span class="pip small" aria-hidden="true"></span>LOCAL ONLY<span class="side-version" id="side-version"></span></div>
+      <small>Files never leave this device. Works offline once opened.</small>
     </div>
-    <p id="target-empty" class="muted" hidden></p>
-    <div id="targets" class="targets" role="radiogroup" aria-labelledby="target-heading"></div>
-    <p id="target-hint" class="muted hint" aria-live="polite"></p>
+  </aside>
 
-    <details id="options" class="options" hidden>
-      <summary>Options</summary>
-      <form id="options-form" class="options-form" novalidate></form>
-      <button type="button" id="options-reset" class="btn ghost small">Back to the defaults</button>
-    </details>
-
-    <div class="actions">
-      <button type="button" id="convert" class="btn primary" disabled>
-        <svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg>
-        <span id="convert-label">Convert</span>
-      </button>
-    </div>
-  </section>
-
-  <section class="panel" aria-labelledby="results-heading" id="results-panel" hidden>
-    <div class="panel-head">
-      <h2 id="results-heading"><span class="step">3</span> Done</h2>
-      <div class="head-actions">
-        <button type="button" id="download-all" class="btn small" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>
-          <span>Download all (.zip)</span>
-        </button>
-        <button type="button" id="clear-results" class="btn ghost small">Clear</button>
+  <div class="main-area">
+    <header class="topbar">
+      <p class="breadcrumb">CONVERT <b aria-hidden="true">/</b> <strong>CONVERT A FILE</strong></p>
+      <div class="top-actions">
+        <span class="top-summary"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Nothing is uploaded, not even to this PC</span>
+        <button type="button" class="action-btn" id="top-choose"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Choose files</button>
       </div>
+    </header>
+
+    <div id="ios-tip" class="ios-tip" role="dialog" aria-labelledby="ios-tip-text" hidden>
+      <p id="ios-tip-text">Install CONVERT: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p>
+      <button type="button" id="ios-tip-close" class="ghost-btn">Got it</button>
     </div>
-    <p id="status" class="status" role="status" aria-live="polite"></p>
-    <ul id="results" class="results" aria-label="Converted files"></ul>
-  </section>
 
-  <section class="panel about" aria-labelledby="about-heading">
-    <h2 id="about-heading">What it can do</h2>
-    <div id="catalogue" class="catalogue"></div>
-  </section>
-</main>
+    <main id="main" class="content" tabindex="-1">
+      <div class="page-head">
+        <p class="eyebrow">CONVERTER <span class="slash" aria-hidden="true">/</span> ON THIS DEVICE</p>
+        <h1>Drop it. Swap <span>it</span>.</h1>
+        <p class="lede">Pictures, spreadsheets, text and War Thunder replays, turned into something else right here in your browser. No uploads, no accounts, no hanging about.</p>
+      </div>
 
-<footer class="foot">
-  <p>JS SPEC // CONVERT <span id="version"></span> · Works offline once opened · <a href="https://github.com/Jessplayz2021/js-spec-convert" rel="noopener noreferrer" target="_blank">Source</a></p>
-</footer>
+      <ul class="stat-grid" aria-label="At a glance">
+        <li class="stat-card">
+          <p class="stat-top">CONVERSIONS <svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg></p>
+          <p class="stat-value mono" id="stat-conversions"></p>
+          <p class="stat-sub" id="stat-conversions-sub"></p>
+        </li>
+        <li class="stat-card">
+          <p class="stat-top">FORMATS <svg class="ico" aria-hidden="true"><use href="#i-map"/></svg></p>
+          <p class="stat-value mono" id="stat-formats"></p>
+          <p class="stat-sub">In and out. See the map below</p>
+        </li>
+        <li class="stat-card">
+          <p class="stat-top">UPLOADED <svg class="ico" aria-hidden="true"><use href="#i-cloud-off"/></svg></p>
+          <p class="stat-value mono">0 <small>bytes</small></p>
+          <p class="stat-sub">There's no upload route. At all</p>
+        </li>
+        <li class="stat-card">
+          <p class="stat-top">PER FILE <svg class="ico" aria-hidden="true"><use href="#i-scale"/></svg></p>
+          <p class="stat-value mono" id="stat-max"></p>
+          <p class="stat-sub">Bring as many files as you like</p>
+        </li>
+      </ul>
+
+      <div class="machine-wrap" id="machine">
+        <ol class="rail" id="rail" aria-label="Steps">
+          <li class="rail-step" data-step="1"><span class="rail-num">01</span><span class="rail-text"><b>FILES</b><small class="rail-note"></small></span></li>
+          <li class="rail-step" data-step="2"><span class="rail-num">02</span><span class="rail-text"><b>MAKE IT</b><small class="rail-note"></small></span></li>
+          <li class="rail-step" data-step="3"><span class="rail-num">03</span><span class="rail-text"><b>DOWNLOAD</b><small class="rail-note"></small></span></li>
+        </ol>
+
+        <div class="machine empty" id="machine-grid">
+          <section class="panel step-panel" id="files-panel" aria-labelledby="files-heading">
+            <div class="panel-head">
+              <div>
+                <span class="panel-kicker"><span class="num">01</span> FILES</span>
+                <h2 id="files-heading">What are we working with?</h2>
+              </div>
+              <button type="button" id="clear-files" class="ghost-btn" hidden>Clear all</button>
+            </div>
+
+            <label id="drop" class="drop" for="file-input">
+              <span class="drop-mark"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg></span>
+              <span class="drop-main">
+                <span class="drop-idle"><strong>Drop files here</strong> or <span class="linkish">choose files</span></span>
+                <span class="drop-over" aria-hidden="true">Let go. I've got it.</span>
+              </span>
+              <span class="drop-sub">Paste works too: a picture, a file or some text (Ctrl+V). Up to <span id="drop-max">100 MB</span> each.</span>
+              <span class="drop-formats" id="drop-formats" aria-hidden="true"></span>
+              <input id="file-input" type="file" multiple class="sr-only" />
+            </label>
+
+            <ul id="file-list" class="file-list" aria-label="Files to convert"></ul>
+          </section>
+
+          <section class="panel step-panel" aria-labelledby="target-heading" id="target-panel" hidden>
+            <div class="panel-head">
+              <div>
+                <span class="panel-kicker"><span class="num">02</span> MAKE IT</span>
+                <h2 id="target-heading">What should it become?</h2>
+              </div>
+            </div>
+            <p id="target-empty" class="notice" hidden></p>
+            <div id="targets" class="targets" role="radiogroup" aria-labelledby="target-heading"></div>
+            <p id="target-hint" class="hint" aria-live="polite"></p>
+
+            <details id="options" class="options" hidden>
+              <summary><span class="panel-kicker">OPTIONS</span><span class="options-sub">Tweak it, or leave it. The defaults are sensible.</span></summary>
+              <form id="options-form" class="options-form" novalidate></form>
+              <button type="button" id="options-reset" class="ghost-btn">Back to the defaults</button>
+            </details>
+
+            <div class="actions">
+              <button type="button" id="convert" class="go-btn" disabled>
+                <svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg>
+                <span id="convert-label">Convert</span>
+                <svg class="ico go-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+              </button>
+            </div>
+          </section>
+
+          <section class="panel step-panel" aria-labelledby="results-heading" id="results-panel" hidden>
+            <div class="panel-head">
+              <div>
+                <span class="panel-kicker"><span class="num">03</span> DOWNLOAD</span>
+                <h2 id="results-heading">Done. Come and get it.</h2>
+              </div>
+              <div class="head-actions">
+                <button type="button" id="download-all" class="action-btn" hidden>
+                  <svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>
+                  <span>Download all (.zip)</span>
+                </button>
+                <button type="button" id="clear-results" class="ghost-btn">Clear</button>
+              </div>
+            </div>
+            <p id="status" class="status" role="status" aria-live="polite"></p>
+            <ul id="results" class="results" aria-label="Converted files"></ul>
+          </section>
+        </div>
+      </div>
+
+      <section class="panel map" id="map" aria-labelledby="map-heading">
+        <div class="map-head">
+          <span class="panel-kicker" id="map-kicker">THE MAP</span>
+          <h2 id="map-heading">What can it become?</h2>
+          <p>Pick a format (or just hover one) and everything it can turn into lights up.</p>
+        </div>
+        <div class="map-body">
+          <div class="board" id="board"></div>
+          <div class="readout" id="readout"></div>
+        </div>
+        <p class="sr-only" id="map-live" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>JS SPEC <b>//</b> CONVERT <span id="version"></span> · DROP IT. SWAP IT.</span>
+      <span><span class="pip small" aria-hidden="true"></span>Works offline once opened · <a href="https://github.com/Jessplayz2021/js-spec-convert" rel="noopener noreferrer" target="_blank">Source</a></span>
+    </footer>
+  </div>
+</div>
 
 <template id="file-item">
   <li class="file">
-    <svg class="ico file-ico" aria-hidden="true"><use href="#i-file"/></svg>
+    <span class="file-tile"><svg class="ico file-ico" aria-hidden="true"><use href="#i-file"/></svg></span>
     <div class="file-main">
       <p class="file-name"></p>
       <p class="file-meta"></p>
@@ -145,11 +233,11 @@
       <ul class="result-notes"></ul>
     </div>
     <div class="result-actions">
-      <button type="button" class="btn small download">
+      <button type="button" class="action-btn download">
         <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
         <span>Download</span>
       </button>
-      <button type="button" class="btn ghost small share" hidden>
+      <button type="button" class="ghost-btn share" hidden>
         <svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>
         <span>Share</span>
       </button>

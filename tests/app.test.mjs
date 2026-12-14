@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers.mjs';
-import { commonConverters, groupConverters, uniqueNames, sizeChange, pastedName, savedOptions, catalogue } from '../public/app.js';
+import { commonConverters, groupConverters, uniqueNames, sizeChange, pastedName, savedOptions, FAMILIES, familyOf, shortName, becomes, formatMap, machineSteps } from '../public/app.js';
 import { CONVERTERS, convertersFor } from '../public/convert/index.js';
-import { GROUPS } from '../public/convert/core.js';
+import { GROUPS, KINDS } from '../public/convert/core.js';
 import { STATIC } from '../server.mjs';
 import { SIZES, draw } from '../tools/make-icons.mjs';
 
@@ -55,11 +55,58 @@ test('savedOptions: old or broken saved values fall back to the defaults', () =>
   assert.deepEqual(savedOptions(null, c), defaults);
 });
 
-test('catalogue: one card per group, and every converter is counted', () => {
-  const cards = catalogue();
-  assert.deepEqual(cards.map((c) => c.group), ['image', 'data', 'text']);
-  assert.equal(cards.reduce((n, c) => n + c.count, 0), CONVERTERS.length);
-  for (const c of cards) for (const line of c.lines) assert.match(line, / → /);
+test('formatMap: every format a converter reads or writes, once, in its family', () => {
+  const map = formatMap();
+  assert.deepEqual(map.map((f) => f.family), FAMILIES);
+  const ids = map.flatMap((f) => f.kinds.map((k) => k.id));
+  assert.equal(new Set(ids).size, ids.length, 'no format twice');
+  const used = new Set(CONVERTERS.flatMap((c) => [...c.from, c.to]));
+  assert.deepEqual([...ids].sort(), [...used].sort());
+  for (const f of map) for (const k of f.kinds) assert.equal(familyOf(k.id), f.family, k.id);
+  // War Thunder's replays get their own family; the rest follow their converter group.
+  assert.equal(familyOf('wrpl'), 'replay');
+  assert.equal(familyOf('wdb'), 'replay');
+  assert.equal(familyOf('csv'), 'data');
+  assert.equal(familyOf('png'), 'image');
+  assert.equal(familyOf('any'), 'text');
+  assert.equal(shortName('xlsx'), 'XLSX');
+  assert.equal(shortName('jpeg'), 'JPG');
+  assert.equal(shortName('any'), 'ANY');
+});
+
+test('becomes: what a format lights up, straight from the registry', () => {
+  for (const kind of Object.keys(KINDS)) {
+    const b = becomes(kind);
+    const takes = convertersFor(kind);
+    assert.equal(b.count, takes.length, kind);
+    assert.deepEqual(new Set(b.formats), new Set(takes.filter((c) => c.to !== 'any').map((c) => c.to)), kind);
+    assert.equal(b.formats.length, new Set(b.formats).size, `${kind}: no repeats`);
+    assert.deepEqual(b.tools, takes.filter((c) => c.to === 'any').map((c) => c.label), kind);
+  }
+  assert.ok(becomes('csv').formats.includes('json'));
+  assert.ok(becomes('csv').formats.includes('xlsx'));
+  assert.ok(!becomes('png').formats.includes('csv'));
+});
+
+test('machineSteps: the rail lights up one step at a time', () => {
+  const states = (o) => machineSteps(o).map((s) => s.state);
+  assert.deepEqual(states({}), ['active', 'locked', 'locked']);
+  assert.equal(machineSteps({}).at(0).note, 'Waiting for files');
+  assert.deepEqual(states({ files: 1, usable: 0 }), ['active', 'locked', 'locked']);
+  assert.deepEqual(states({ files: 2, usable: 2, bytes: 2048 }), ['done', 'active', 'locked']);
+  assert.equal(machineSteps({ files: 2, usable: 2, bytes: 2048 })[0].note, '2 files · 2 KB');
+  assert.deepEqual(states({ files: 1, usable: 1, target: 'JSON' }), ['done', 'done', 'active']);
+  assert.equal(machineSteps({ files: 1, usable: 1, target: 'JSON' })[1].note, '→ JSON');
+  assert.deepEqual(states({ files: 1, usable: 1, target: 'JSON', busy: true }), ['done', 'done', 'active']);
+  assert.deepEqual(states({ files: 1, usable: 1, target: 'JSON', ready: 1 }), ['done', 'done', 'done']);
+  assert.equal(machineSteps({ ready: 1 })[2].note, '1 file ready');
+});
+
+test('the page has nothing the CSP would block: no inline scripts, styles or handlers', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=/i);
+  for (const tag of html.match(/<script\b[^>]*>/g) ?? []) assert.match(tag, /\ssrc="\/[^"]+"/, tag);
+  assert.doesNotMatch(html, /(src|href)="(https?:)?\/\/(?!github\.com\/Jessplayz2021\/)/, 'nothing external but the source link');
 });
 
 test('the page never builds markup from strings', () => {
