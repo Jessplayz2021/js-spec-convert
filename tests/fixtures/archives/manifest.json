@@ -1,0 +1,129 @@
+{
+  "generated": "tools/make-archive-fixtures.mjs",
+  "archives": {
+    "rar5-normal.rar": {
+      "files": {
+        "hello.txt": "4039048653e73abd3d9674d425665af1c67caaaed6ac4df23c103ccd3eeef565",
+        "notes/frost.txt": "f2ec556a4eb73447d91a18a595d84c6009c9cbdf5fb67c9737e529b9d4b30b16",
+        "notes/deeper/random.bin": "7027e6124d18d24d3c774c9f95d269f7ac6593affd1d3b721b68cbcbbc7468bb",
+        "unicode/café ünïcödé.txt": "48b1abd43f44834d24dc243de1fb8ba8a370b5975fa70ff7ae72f70b3af889fb",
+        "unicode/日本語のファイル.txt": "a43d56ae90ff2daebd847bf06f9c0a7b416f48f89b6e9dbefe7886540c94b550",
+        "unicode/Ελληνικά.txt": "103ae43ef5fa089bbe6b24b437efd0a777de414fdb6bfbbfcfb840067647af7c",
+        "empty.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "rar5-stored.rar": {
+      "files": {
+        "hello.txt": "4039048653e73abd3d9674d425665af1c67caaaed6ac4df23c103ccd3eeef565",
+        "notes/frost.txt": "f2ec556a4eb73447d91a18a595d84c6009c9cbdf5fb67c9737e529b9d4b30b16",
+        "notes/deeper/random.bin": "7027e6124d18d24d3c774c9f95d269f7ac6593affd1d3b721b68cbcbbc7468bb",
+        "unicode/café ünïcödé.txt": "48b1abd43f44834d24dc243de1fb8ba8a370b5975fa70ff7ae72f70b3af889fb",
+        "unicode/日本語のファイル.txt": "a43d56ae90ff2daebd847bf06f9c0a7b416f48f89b6e9dbefe7886540c94b550",
+        "unicode/Ελληνικά.txt": "103ae43ef5fa089bbe6b24b437efd0a777de414fdb6bfbbfcfb840067647af7c",
+        "empty.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "rar5-solid.rar": {
+      "files": {
+        "a.txt": "0caf75543193b52961c2ce69911bac82283938535587a7cc69342ec0f00de673",
+        "b.txt": "3879ca6f008af1c92be6e22db7a8dd3a93e37b5cdb49e83e74e66cf2dee18fa6",
+        "c/c.txt": "529003f507f23a4a407c8242037adf5f2eaa772d8fc44903f470f0f0f10be3af",
+        "c/d.bin": "1cb97ac20d9a0ba3dcde89d475ce5e685228980e8815778de30fe7d24ca81ec6"
+      }
+    },
+    "rar5-blake2.rar": {
+      "files": {
+        "one.txt": "291270428e728a74f5072319a9e5083df5a72a69e9f38f2e7d77b4885c673aba",
+        "two/two.txt": "998acbd86145d66e42cd11ab44709dd716297bd2d2c8fa4bbef420c8a128968c",
+        "three.bin": "d8fad74cef0dcc92fcfb58168541432dd11e95e0b0622d9c868bf8ee6a8f0bcc"
+      }
+    },
+    "rar5-x86.rar": {
+      "files": {
+        "program.bin": "e11760e3ddc546b271f4d09900081602912ec39b9ae94d17d9bb97a07d0b52b6"
+      }
+    },
+    "rar5-delta.rar": {
+      "files": {
+        "samples.raw": "b1c1d22581784716a30315f5a25ab83502b78e5af93521a9c6757a0a243da261"
+      }
+    },
+    "rar5-window.rar": {
+      "files": {
+        "long.bin": "e0c6c9c57fd5ca950bbb0f8cb747c4dd70b287f2bbe69178beefd40a2be1672c"
+      }
+    },
+    "rar5-password.rar": {
+      "refuse": "password"
+    },
+    "rar5-header-password.rar": {
+      "refuse": "password",
+      "list": "password"
+    },
+    "zip-winrar.zip": {
+      "files": {
+        "hello.txt": "4039048653e73abd3d9674d425665af1c67caaaed6ac4df23c103ccd3eeef565",
+        "notes/frost.txt": "f2ec556a4eb73447d91a18a595d84c6009c9cbdf5fb67c9737e529b9d4b30b16",
+        "notes/deeper/random.bin": "7027e6124d18d24d3c774c9f95d269f7ac6593affd1d3b721b68cbcbbc7468bb",
+        "unicode/café ünïcödé.txt": "48b1abd43f44834d24dc243de1fb8ba8a370b5975fa70ff7ae72f70b3af889fb",
+        "unicode/日本語のファイル.txt": "a43d56ae90ff2daebd847bf06f9c0a7b416f48f89b6e9dbefe7886540c94b550",
+        "unicode/Ελληνικά.txt": "103ae43ef5fa089bbe6b24b437efd0a777de414fdb6bfbbfcfb840067647af7c",
+        "empty.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "zip-powershell.zip": {
+      "files": {
+        "hello.txt": "4039048653e73abd3d9674d425665af1c67caaaed6ac4df23c103ccd3eeef565",
+        "notes/frost.txt": "f2ec556a4eb73447d91a18a595d84c6009c9cbdf5fb67c9737e529b9d4b30b16",
+        "notes/deeper/random.bin": "7027e6124d18d24d3c774c9f95d269f7ac6593affd1d3b721b68cbcbbc7468bb",
+        "unicode/café ünïcödé.txt": "48b1abd43f44834d24dc243de1fb8ba8a370b5975fa70ff7ae72f70b3af889fb",
+        "unicode/日本語のファイル.txt": "a43d56ae90ff2daebd847bf06f9c0a7b416f48f89b6e9dbefe7886540c94b550",
+        "unicode/Ελληνικά.txt": "103ae43ef5fa089bbe6b24b437efd0a777de414fdb6bfbbfcfb840067647af7c",
+        "empty.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "rar5-multivolume.part1.rar": {
+      "refuse": "parts",
+      "list": "parts"
+    },
+    "rar4-stored-links.rar": {
+      "files": {
+        "test.txt": "5a5f16e01faf8adf92eb4499a2d3e93010c4b41dbb7f698f4a8466d9f58e6dd2",
+        "testdir/test.txt": "5a5f16e01faf8adf92eb4499a2d3e93010c4b41dbb7f698f4a8466d9f58e6dd2"
+      },
+      "source": "libarchive test_read_format_rar.rar"
+    },
+    "rar4-unicode.rar": {
+      "files": {
+        "abcdefghijklmnopqrsテスト.txt": "84674f2bcd7325f909505e1532c6a07fdd33d441168618f5aa24f8346f6bec6e",
+        "表だよ/新しいフォルダ/新規テキスト ドキュメント.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "表だよ/漢字長いファイル名long-filename-in-漢字.txt": "7faabe854be71defacd1fd3b0403f2c54f446dd60a46db60b7d823cf988a6deb"
+      },
+      "source": "libarchive test_read_format_rar_unicode.rar"
+    },
+    "rar4-lowdist.rar": {
+      "files": {
+        "lowdist-reset.bin": "353d5f7a0789034186922e5834f666f36fa1f98e18f53fb4140b336ba090a923"
+      },
+      "source": "libarchive test_read_format_rar3_lowdist_reset.rar"
+    },
+    "rar4-filter.rar": {
+      "files": {
+        "f2500.bin": "0aa5515fef1e70bf15fc5ec629771a9ee6029e49782df8bee9791add8690d020"
+      },
+      "source": "libarchive test_read_format_rar_filter_incomplete_block.rar"
+    },
+    "rar4-password.rar": {
+      "refuse": "password",
+      "source": "libarchive test_read_format_rar_encryption_data.rar"
+    },
+    "rar4-header-password.rar": {
+      "refuse": "password",
+      "source": "libarchive test_read_format_rar_encryption_header.rar"
+    },
+    "rar4-solid-password.rar": {
+      "refuse": "solid|password",
+      "source": "libarchive test_read_format_rar4_solid_encrypted.rar"
+    }
+  }
+}
