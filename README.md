@@ -1,1 +1,179 @@
-# js-spec-convert
+# JS SPEC // CONVERT
+
+A file converter that runs in your browser: images, spreadsheets and data, text and documents, and War Thunder replays. **Files never leave your device.** They're read, converted and saved by the page itself, and never sent anywhere, not even to the PC CONVERT runs on.
+
+- **Drop, choose or paste** files (a copied picture or some text works too), up to 100 MB each, as many as you like.
+- **Pick what to convert to.** CONVERT works out what each file is from its first bytes and its name, and only offers what makes sense. If it guessed wrong (a CSV saved as `.txt`), pick the right kind under the file's name.
+- **Options** where they matter: size and quality for pictures, delimiters and headers for tables, indentation, line endings and so on. Your choices are remembered on this device.
+- **Download** each result, **Share** it (on a phone), or **Download all** as one `.zip`.
+- Every result says **what changed**, in plain words: "Resized from 4032x3024 to 1600x1200.", "1 cell started with = and is marked as text so Excel won't run it.", "Left out 1 link that wasn't safe."
+- **Works offline** once opened, and installs as an app on the PC or the iPhone's Home Screen.
+
+Plain Node and plain browser JavaScript: no `npm install`, no build step, no dependencies.
+
+JS SPEC // CONVERT is part of **JS Spec**, a family of small local apps by [Jessplayz2021](https://github.com/Jessplayz2021). It's [js-spec-idm#179](https://github.com/Jessplayz2021/js-spec-idm/issues/179), and its War Thunder replay reader is the shared parser for JS SPEC // TELEMETRY ([js-spec-idm#180](https://github.com/Jessplayz2021/js-spec-idm/issues/180)).
+
+## Run it
+
+You need [Node.js](https://nodejs.org/) **22 or newer**. Double-click **`START-CONVERT.bat`**, or:
+
+```text
+node server.mjs          # http://127.0.0.1:4194
+node server.mjs --demo   # the same page on http://127.0.0.1:4204
+```
+
+CONVERT keeps nothing, so the demo only differs in its port and its banner.
+
+## What it converts
+
+58 conversions in three groups. The page's **What it can do** lists them all.
+
+### Images
+
+From PNG, JPEG, WebP, GIF, BMP, ICO, SVG and AVIF to:
+
+| To | Options | Good for |
+|---|---|---|
+| PNG | max width/height, allow enlarging | Sharp and lossless, keeps transparency |
+| JPEG | quality, background colour, max width/height | Small photos |
+| WebP | quality, max width/height | Smaller than JPEG, keeps transparency |
+| BMP | background colour, max width/height | Older programs |
+| Icon (ICO) | sizes: favicon (16, 32, 48) or all (16 to 256) | Favicons and Windows icons |
+
+- The browser does the drawing (a canvas), so what can be **read** depends on the browser: AVIF needs a recent one. Saving WebP needs Chrome, Edge or Firefox: if a browser would quietly save something else (Safari makes PNG), CONVERT says so instead of mislabelling the file.
+- Big shrinks are done in halving steps, so they don't look jagged. Nothing is ever enlarged unless you tick **Allow enlarging**.
+- Only the first frame of an animated GIF, APNG or WebP is kept, and the note says so. Photo metadata (EXIF, including location) is never copied.
+- An SVG with no size of its own is drawn at 512 pixels on its longer side.
+- Pictures over 100 megapixels, or wider or taller than 16384 pixels, are refused with a clear message.
+
+### Data
+
+| From | To |
+|---|---|
+| CSV, TSV | CSV, TSV, JSON, JSON Lines, YAML, XML, Excel, Markdown table, HTML table, SQL |
+| Excel (`.xlsx`) | CSV, TSV, JSON, JSON Lines, YAML, XML, Markdown table, HTML table, SQL |
+| JSON, JSON Lines, YAML | each other, and CSV, TSV, XML, Excel, Markdown table, HTML table, SQL |
+| XML | JSON, JSON Lines, YAML, CSV, TSV, Excel, Markdown table, HTML table, SQL |
+| JSON | **Tidy JSON**: indented (2, 4 or tabs) or minified |
+| War Thunder replay (`.wrpl`), replay index (`.wdb`) | JSON, CSV (see [War Thunder replays](#war-thunder-replays)) |
+
+- **CSV** follows RFC 4180: quoted fields, doubled quotes, line breaks inside quotes, CRLF or LF, a byte-order mark. The delimiter (comma, semicolon, tab or pipe) is spotted automatically, or pick it.
+- **Numbers.** "Turn numbers into numbers" (on) only changes a cell if the number turns back into exactly the same text, so `007`, `+44 7700 900123`, `1.50`, `1e5` and anything over 15 digits stay as text.
+- **Excel formulas are stopped.** A cell starting with `=`, `+`, `-` or `@` could run as a formula when a CSV is opened in Excel. With **Stop formulas running when opened in Excel** (on), CSV and TSV cells like that get a leading apostrophe and Excel cells are marked as text, and the note says how many changed.
+- **Nested JSON** flattens to `a.b` columns for tables (an option); lists inside a cell become JSON text. JSON that isn't table-shaped gets a plain refusal for table outputs.
+- **XML**: attributes become `@name`, repeated elements become lists. `DOCTYPE` and `ENTITY` declarations are refused rather than expanded (no XXE, no "billion laughs").
+- **SQL** comes in two dialects (**SQL for**): PostgreSQL or SQLite (the default: `"names"`, `'` doubled), or MySQL or MariaDB (`` `names` ``, and backslashes doubled too, since MySQL reads `\` as an escape). Text can't break out of its quotes in either; if a value has a backslash and you picked the default, a note says the SQL isn't for MySQL.
+- **Excel files** are read and written by CONVERT itself (a workbook is a zip of XML). Shared and inline strings, rich text, numbers and true/false are read, and cells formatted as dates or times come out as `2026-12-14` / `09:30:00` (1904-based workbooks too).
+- **Speed**: a 21 MB CSV converts to JSON in about 0.4 s and to Excel in about 1 s.
+
+### Text and documents
+
+| From | To | Options |
+|---|---|---|
+| Markdown | HTML (a full page with a built-in light/dark style, or just the fragment), plain text | page or fragment, keep pictures from the web |
+| HTML | plain text, Markdown | show link addresses |
+| Plain text | HTML | as written (`<pre>`) or paragraphs |
+| Any file | **Base64** (plain or a `data:` URL, optionally wrapped at 76) | |
+| Base64 or a `data:` URL | **Decode Base64**: the file it came from, named by what it turns out to be | |
+| Any file | **Hex dump** (like `xxd`), up to 10 MB | dump or plain |
+| Any text file | **Tidy text**: line endings (LF or CRLF), trailing spaces, tabs to spaces, a final newline, the byte-order mark | |
+| Any text file, or one nothing recognised | **Fix encoding (UTF-8)**: rescues text saved as Windows-1252, ISO-8859-1, UTF-16 or Mac Roman, where `£` shows as `Â£` or `�` | encoding (auto), add a BOM |
+
+**Markdown is made safe.** Raw HTML in the Markdown is shown as text, never run. Links and images keep only `http:`, `https:`, `mailto:` and relative addresses (checked after decoding entities and `%`-escapes, and with invisible characters removed), so `javascript:` in any disguise is left out, with a note. Every attribute is quoted and escaped. A full page gets its own Content-Security-Policy that allows no scripts.
+
+**Pictures from the web are left out** of a Markdown page by default (their description stays, and a note says how many): a picture from another site would tell that site whenever the page is opened. Tick **Keep pictures from the web** to keep them. Links to other sites stay as links.
+
+## War Thunder replays
+
+CONVERT reads War Thunder's replay files (`.wrpl`, in `%LOCALAPPDATA%\WarThunder\Replays`) and the folder's index (`replays.wdb`), and turns them into JSON or CSV:
+
+- **Replay → JSON**: the map, mission, start time, time and score limits, the game version, how long you played, and **every player**: name, clan tag, team, squad, country, rank, vehicles and 16 score counters (kills, deaths, score, assists, captures and so on).
+- **Replay → CSV**: one row per replay with your scores (drop a whole folder's worth and **Download all**: the columns line up, so they stack into one sheet), or one row per player.
+- **Index → JSON / CSV**: every replay the index lists, with its size, version and start time.
+
+**Only what's verified.** Each field was checked across 101 real replays and their index before it was decoded. Anything not understood yet is reported as unknown (with where it is in the file), never guessed. The battle's event stream itself (the moment-by-moment record) isn't decoded yet. The details, and what's still unknown, are in [`docs/wrpl-format.md`](docs/wrpl-format.md).
+
+**One parser for two apps.** `public/convert/wrpl.js` depends on nothing and runs in a browser or in Node. It has a version number (`PARSER_VERSION`, now `0.1.1`) and its own error type with stable codes, so JS SPEC // TELEMETRY can import the same file rather than have a second parser.
+
+**Privacy.** Replays hold other players' names and chat. They're read on your device and never sent anywhere. This repository holds none: the tests build fake replays with made-up names, and `.gitignore` refuses `.wrpl` and `.wdb` files.
+
+## Phone (Tailscale)
+
+CONVERT only listens on `127.0.0.1`. Your phone reaches it through your own [Tailscale](https://tailscale.com/) tailnet, like the rest of the family, with the same shared settings file (`%USERPROFILE%\.jsspec\remote.json`):
+
+```text
+tailscale serve --bg --https=4194 http://127.0.0.1:4194
+```
+
+Then open `https://your-pc.your-tailnet.ts.net:4194/` on the phone and **Share → Add to Home Screen**. Use `serve`, never `funnel`. To turn it off: `tailscale serve --https=4194 off`.
+
+Because conversions happen in the phone's own browser, a photo converted on the phone never travels to the PC either. Once the app has opened once, it keeps working even when the PC is off: the page is saved on the phone (below), and it needs nothing else.
+
+## Install as an app
+
+`manifest.webmanifest`, an `apple-touch-icon` and the `apple-mobile-web-app-*` tags make it installable; on iPhone Safari a one-time tip says how. A small service worker (`public/sw.js`, after QUOTES's and COUNCIL's) keeps a copy of the page itself (HTML, CSS, scripts, icons) and nothing else. The page goes to the network first, so an update shows straight away; the server stamps `sw.js` with a hash of the page's files, so a new version replaces the saved copy by itself. The icons are drawn by `node tools/make-icons.mjs` (`npm run icons`); a test checks the PNGs still match.
+
+## How it's kept safe
+
+1. **Your files stay in the browser.** The server has no route that takes a file: anything but `GET` or `HEAD` gets 405 "CONVERT takes no uploads" without its body being read. The page's scripts make one request, to `/health`, for the version number; a test checks that no script uses `fetch` for anything else, `XMLHttpRequest`, `WebSocket`, `sendBeacon` or `EventSource`.
+2. **This PC, or your own login.** Every request needs `Host: 127.0.0.1:4194` or `localhost:4194` on a loopback connection with no proxy headers, or the tailnet name from `remote.json` through Tailscale Serve with an allowed `Tailscale-User-Login` (others get 403 "This app is private."); anything else gets 421. Request targets that aren't a plain `/path` get 421 too. These are the family's rules, in `lib/remote.mjs`, copied unchanged from QUOTES.
+3. **Only the page's own files are served**, from a fixed list (`STATIC` in `server.mjs`); a test checks it matches `public/` exactly.
+4. **A strict Content-Security-Policy** on every answer: `default-src 'self'`, no inline script or style, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'none'`, `object-src 'none'`. `img-src` also allows `blob:`, for previews of converted pictures and for drawing SVGs.
+5. **No `innerHTML`.** The page builds everything with `textContent`, so a file's name or contents can never become markup; a test scans for it.
+6. **Hostile files fail safely.** Zip and Excel reading cap the total unpacked size (200 MB) and the number of entries, check every checksum, and refuse `..` paths; XML refuses entity declarations; Markdown and HTML nesting is capped; the replay reader refuses impossible sizes, loops and repeated text past a budget without allocating them; tables and workbooks refuse sizes that would run a browser out of memory (over 20 million cells, or 100 million characters in one sheet). An independent review threw attack files at every reader; each fix has a regression test. The tests throw truncated, oversized and randomly damaged files at each of them.
+7. **127.0.0.1 only**, no shell, no child processes.
+
+## JS SPEC hub
+
+Add this to the hub's `apps.json`:
+
+```json
+{
+  "id": "convert",
+  "name": "JS SPEC // CONVERT",
+  "tag": "File converter",
+  "description": "Images, data, text and War Thunder replays, converted in your browser.",
+  "about": "Drop files, pick what they should become, download. 58 conversions, all done on this device: nothing is uploaded, not even to the PC.",
+  "icon": "app",
+  "accent": "#fcd34d",
+  "folder": "../js-spec-convert",
+  "start": "node server.mjs",
+  "requires": "server.mjs",
+  "launcher": "START-CONVERT.bat",
+  "url": "http://127.0.0.1:4194/",
+  "health": "/health",
+  "summary": { "path": "/api/summary", "kind": "generic" },
+  "widget": { "path": "/api/summary", "kind": "generic" }
+}
+```
+
+`GET /api/summary` counts the conversions, never anything about a file:
+
+```json
+{ "app": "JS SPEC // CONVERT", "headline": "58 conversions, all done in your browser", "conversions": 58,
+  "items": [{ "label": "Images", "value": "5" }, { "label": "Data", "value": "43" }, { "label": "Text", "value": "10" }] }
+```
+
+## Settings
+
+| Setting | Default | |
+|---|---|---|
+| `PORT` | 4194 (demo 4204) | |
+| `HOST` | `127.0.0.1` | anything else is refused |
+| `JSSPEC_REMOTE` | `~/.jsspec/remote.json` | the shared Tailscale settings |
+| `CONVERT_DEMO=1` | | the same as `--demo` |
+
+## Development
+
+```text
+npm test              # node:test: the server, the core, every converter, the page's helpers, the PWA
+npm run icons         # redraw public/icons after changing tools/make-icons.mjs
+```
+
+The converters live in `public/convert/`, one module per family (`image.js`, `data.js`, `text.js`, `games.js`), each exporting a `converters` list. `core.js` defines what a converter is (`id`, `group`, `from`, `to`, `label`, `hint`, `options`, `run()`), detects file kinds and checks every converter when `index.js` loads them: a broken one stops the page loading, with the reason. To add a format, add a converter to a family (or a new family to `index.js`), add any new file to `STATIC` in `server.mjs` and `SHELL` in `public/sw.js` (tests check both), and test it in `tests/`.
+
+`CONVERT_REAL_REPLAYS=<folder>` runs one extra test against real replays on this PC (read-only, prints nothing personal); without it, that test is skipped.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
