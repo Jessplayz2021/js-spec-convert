@@ -111,9 +111,12 @@ test('the page has nothing the CSP would block: no inline scripts, styles or han
 
 test('the page never builds markup from strings', () => {
   // Comments may name what's never used; the code may not.
-  const src = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-  assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
-  assert.doesNotMatch(src, /\bfetch\([^)]*(POST|method)/, 'nothing is ever sent');
+  for (const file of ['app.js', 'archive-view.js', 'archive-worker.js', 'pwa.js']) {
+    const src = fs.readFileSync(path.join(ROOT, 'public', file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, file);
+    assert.doesNotMatch(src, /\bfetch\([^)]*(POST|method)/, `${file}: nothing is ever sent`);
+    assert.doesNotMatch(src, /\.style\b|setAttribute\(\s*'style'/, `${file}: no inline styles (the CSP allows none)`);
+  }
 });
 
 test('no converter or page script talks to the network', () => {

@@ -22,6 +22,8 @@ const SHELL = [
   '/app.css',
   '/app.js',
   '/pwa.js',
+  '/archive-view.js',
+  '/archive-worker.js',
   '/convert/core.js',
   '/convert/index.js',
   '/convert/image.js',

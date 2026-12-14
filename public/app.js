@@ -3,13 +3,16 @@
 // is built with textContent, never innerHTML, so a file's name or contents can't become markup.
 //
 // The flow: 1 add files (drop, choose, paste) -> 2 pick what to convert them to, with options ->
-// 3 download each result, share it (phone), or download them all as one .zip. The step rail and
+// 3 download each result, share it (phone), or download them all as one .zip. Any files can also
+// go into one zip, and a zip or RAR opens in the archive view: its files, picked and downloaded
+// one by one or as a zip (archive-view.js, run off this thread by archive-worker.js). The step rail and
 // the sidebar's status card follow along. Under it, "What can it become?" is a map of every format,
 // built from the converter registry: pick (or hover) one and what it turns into lights up.
 // The pure helpers at the top are exported for tests/app.test.mjs; main() only runs in a browser.
 
 import { KINDS, GROUPS, MAX_FILE_BYTES, convert, detectKind, formatBytes, makeInput, readOptions, decodeText, safeName, extensionOf, baseName, takesKind } from './convert/core.js';
 import { CONVERTERS, convertersFor, readableKinds, converterById } from './convert/index.js';
+import { ROW_STATE, archiveJob, archiveRows, archiveSummary, downloadLabel, isArchiveKind, listingNotes, mergeNotes, pickAll, plainMessage, selectionInfo, zipNameFor } from './archive-view.js';
 
 const OPTIONS_KEY = 'convert.options.v1';
 const LAST_TARGET_KEY = 'convert.lastTarget.v1';
@@ -19,7 +22,7 @@ const GROUP_LABEL = Object.freeze({ image: 'Images', data: 'Data', text: 'Text a
 // The map's families: the converter groups, with War Thunder's replays pulled out of Data.
 export const FAMILIES = Object.freeze(['image', 'data', 'text', 'replay']);
 const FAMILY_LABEL = Object.freeze({ image: 'Images', data: 'Data', text: 'Text', replay: 'Replays' });
-const FAMILY_ICON = Object.freeze({ image: 'i-image', data: 'i-table', text: 'i-doc', replay: 'i-replay' });
+const FAMILY_ICON = Object.freeze({ image: 'i-image', data: 'i-table', text: 'i-doc', replay: 'i-replay', archive: 'i-zip' });
 
 // ---------- pure helpers (tested in Node) ----------
 
@@ -181,6 +184,8 @@ function main() {
     store: readStore(OPTIONS_KEY, {}),
     busy: false,
     nextId: 1,
+    // The open archive: { id (its file's), name, file, kind, format, rows, picked, notes, error, status, busy, token }
+    archive: null,
   };
   // Image converters draw through this (public/convert/image-env.js), loaded the first time it's needed.
   let imageEnv = null;
@@ -188,6 +193,7 @@ function main() {
   // ----- files -----
 
   async function addFiles(list) {
+    const added = [];
     for (const file of list) {
       const entry = { id: state.nextId++, file, name: safeName(file.name || 'file'), size: file.size, kind: 'any', asKind: null, error: null };
       if (file.size > MAX_FILE_BYTES) entry.error = `Too big: ${formatBytes(file.size)}. The most is ${formatBytes(MAX_FILE_BYTES)}.`;
@@ -200,9 +206,13 @@ function main() {
         }
       }
       state.files.push(entry);
+      added.push(entry);
     }
     renderFiles();
     renderTargets();
+    // A zip or RAR opens straight away, like double-clicking it would.
+    const archive = added.find((f) => !f.error && isArchiveKind(f.kind));
+    if (archive) openArchive(archive);
   }
 
   function renderFiles() {
@@ -229,11 +239,19 @@ function main() {
         renderFiles();
         renderTargets();
       });
+      if (!f.error && isArchiveKind(f.kind)) {
+        const open = node.querySelector('.open');
+        open.hidden = false;
+        node.classList.add('has-open');
+        open.setAttribute('aria-label', `Open ${f.name} and see what's inside`);
+        open.addEventListener('click', () => openArchive(f));
+      }
       const remove = node.querySelector('.remove');
       remove.setAttribute('aria-label', `Remove ${f.name}`);
       remove.addEventListener('click', () => {
         const at = state.files.indexOf(f);
         state.files.splice(at, 1);
+        if (state.archive?.id === f.id) closeArchive();
         renderFiles();
         renderTargets();
         // Keep keyboard focus in the list (or on the drop zone when it's empty).
@@ -294,7 +312,7 @@ function main() {
     empty.hidden = list.length > 0 || files.length === 0;
     if (!list.length && files.length) {
       empty.textContent = kinds.length > 1
-        ? `These files have nothing in common to convert to (${kinds.map((k) => KINDS[k].label).join(', ')}). Convert them in separate batches.`
+        ? `These files have nothing in common to convert to (${kinds.map((k) => KINDS[k].label).join(', ')}). Convert them in separate batches, or zip them together below.`
         : `CONVERT can't convert ${KINDS[kinds[0]].label} files yet. If it's really another kind, pick it under the file's name.`;
     }
     if (!list.some((c) => c.id === state.targetId)) {
@@ -351,6 +369,10 @@ function main() {
     button.disabled = !c || state.busy || files.length === 0;
     button.classList.toggle('busy', state.busy);
     $('convert-label').textContent = c ? `Convert ${files.length === 1 ? '1 file' : `${files.length} files`} to ${c.label}` : 'Convert';
+    const zip = $('make-zip');
+    zip.hidden = files.length === 0;
+    zip.disabled = state.busy;
+    $('make-zip-label').textContent = files.length === 1 ? 'Make a zip of this file' : `Make a zip of these ${files.length} files`;
     renderMachine();
     const details = $('options');
     const form = $('options-form');
@@ -545,6 +567,274 @@ function main() {
     renderResults();
   }
 
+  // ----- archive jobs: run in archive-worker.js, so a big archive never freezes the page -----
+
+  let worker = null; // null: not started yet; false: can't start (jobs run on the page instead)
+  let jobSeq = 0;
+  const jobs = new Map(); // id -> { job, onProgress, resolve, reject }
+  const STOPPED = Object.freeze({ name: 'Stopped' });
+
+  const runHere = (entry) => archiveJob(entry.job, entry.onProgress).then(entry.resolve, entry.reject);
+
+  function startWorker() {
+    try {
+      worker = new Worker(new URL('./archive-worker.js', import.meta.url), { type: 'module' });
+    } catch {
+      worker = false;
+      return;
+    }
+    worker.addEventListener('message', (e) => {
+      const { id, progress, result, error } = e.data ?? {};
+      const entry = jobs.get(id);
+      if (!entry) return;
+      if (progress) {
+        entry.onProgress?.(progress);
+        return;
+      }
+      jobs.delete(id);
+      // The worker's messages are already in plain words.
+      if (error === undefined) entry.resolve(result);
+      else entry.reject(Object.assign(new Error(error), { name: 'ConvertError' }));
+    });
+    // The worker couldn't start (a browser without module workers): the jobs run here instead.
+    worker.addEventListener('error', (e) => {
+      e.preventDefault();
+      worker.terminate();
+      worker = false;
+      for (const [id, entry] of jobs) {
+        jobs.delete(id);
+        runHere(entry);
+      }
+    });
+  }
+
+  function runJob(job, onProgress) {
+    return new Promise((resolve, reject) => {
+      const entry = { job, onProgress, resolve, reject };
+      if (worker === null) startWorker();
+      if (worker === false) {
+        runHere(entry);
+        return;
+      }
+      const id = ++jobSeq;
+      jobs.set(id, entry);
+      worker.postMessage({ id, job });
+    });
+  }
+
+  function stopJobs() {
+    if (!worker) return;
+    worker.terminate();
+    worker = null;
+    for (const [id, entry] of jobs) {
+      jobs.delete(id);
+      entry.reject(STOPPED);
+    }
+  }
+
+  // ----- making a zip of the files -----
+
+  async function zipFiles() {
+    const files = usable();
+    if (!files.length || state.busy) return;
+    state.busy = true;
+    renderOptions();
+    $('results-panel').hidden = false;
+    const status = $('status');
+    status.textContent = `Zipping ${files.length === 1 ? '1 file' : `${files.length} files`}…`;
+    const before = files.reduce((n, f) => n + f.size, 0);
+    let result;
+    try {
+      const out = await runJob({ op: 'pack', files: files.map((f) => ({ name: f.name, source: f.file, mtime: f.file.lastModified ? new Date(f.file.lastModified) : null })) });
+      result = { name: out.name, mime: 'application/zip', bytes: out.bytes, size: out.bytes.length, notes: out.notes, before, source: out.name };
+      status.textContent = `Zipped ${files.length === 1 ? '1 file' : `${files.length} files`} into ${out.name}.`;
+    } catch (err) {
+      const message = err === STOPPED ? 'Stopped before the zip was finished.' : plainMessage(err, 'making the zip');
+      result = { name: zipNameFor(files.map((f) => f.name)), error: message, source: zipNameFor(files.map((f) => f.name)) };
+      status.textContent = "The zip couldn't be made: see below.";
+    }
+    state.results.unshift(result);
+    state.busy = false;
+    renderResults();
+    renderOptions();
+  }
+
+  // ----- the archive view: what's inside a zip or RAR, picked and downloaded -----
+
+  async function openArchive(f) {
+    if (state.archive?.busy) stopJobs();
+    const a = { id: f.id, name: f.name, file: f.file, kind: f.kind, format: null, rows: [], picked: new Set(), notes: [], error: null, status: '', busy: false, token: 0 };
+    state.archive = a;
+    $('archive-panel').hidden = false;
+    $('archive-heading').textContent = f.name;
+    $('archive-heading').title = f.name;
+    renderArchiveList();
+    $('archive-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const listed = await archiveWork(a, { op: 'list', source: f.file }, 'Reading the list of files…');
+    if (!listed) return;
+    a.format = listed.format;
+    a.rows = archiveRows(listed.entries);
+    a.picked = pickAll(a.rows);
+    a.notes = listingNotes(listed.entries);
+    renderArchiveList();
+    renderArchive();
+  }
+
+  function closeArchive() {
+    if (state.archive?.busy) stopJobs();
+    state.archive = null;
+    $('archive-panel').hidden = true;
+    $('archive-list').replaceChildren();
+  }
+
+  /** Runs a job for the open archive, showing its progress. -> the result, or null (refused, stopped or closed). */
+  async function archiveWork(a, job, startText) {
+    const token = ++a.token;
+    a.busy = true;
+    a.error = null;
+    a.status = '';
+    showProgress(startText, null);
+    let frame = 0;
+    let latest = null;
+    const onProgress = (p) => {
+      latest = p;
+      // Many small files report faster than the screen draws: show the latest once per frame.
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        if (state.archive !== a || a.token !== token || !a.busy) return;
+        if (latest.zipping) showProgress(`Zipping ${latest.total.toLocaleString('en-GB')} files…`, null);
+        else showProgress(`Unpacking ${latest.done.toLocaleString('en-GB')} of ${latest.total.toLocaleString('en-GB')}: ${latest.name}`, latest.done / Math.max(1, latest.total));
+      });
+    };
+    const pending = runJob(job, onProgress);
+    renderArchive();
+    try {
+      return await pending;
+    } catch (err) {
+      if (err !== STOPPED && state.archive === a && a.token === token) a.error = plainMessage(err);
+      return null;
+    } finally {
+      if (state.archive === a && a.token === token) {
+        a.busy = false;
+        renderArchive();
+      }
+    }
+  }
+
+  function showProgress(text, fraction) {
+    const bar = $('archive-meter');
+    if (fraction === null) bar.removeAttribute('value');
+    else bar.value = fraction;
+    $('archive-status').textContent = text;
+  }
+
+  async function unpack(names) {
+    const a = state.archive;
+    if (!a || a.busy || !names.length) return;
+    const result = await archiveWork(a, { op: 'extract', source: a.file, name: a.name, only: names }, names.length === 1 ? `Unpacking ${names[0]}…` : `Unpacking ${names.length.toLocaleString('en-GB')} files…`);
+    if (!result || state.archive !== a) return;
+    download(result.name, result.bytes, result.count > 1 ? 'application/zip' : 'application/octet-stream');
+    a.notes = mergeNotes(a.notes, result.notes);
+    a.status = result.count > 1
+      ? `Saved ${result.count.toLocaleString('en-GB')} files as ${result.name} (${formatBytes(result.bytes.length)}).`
+      : `Saved ${result.name} (${formatBytes(result.bytes.length)}).`;
+    renderArchive();
+  }
+
+  function renderArchiveList() {
+    const a = state.archive;
+    const list = $('archive-list');
+    list.replaceChildren();
+    if (!a) return;
+    for (const r of a.rows) {
+      const node = $('archive-item').content.firstElementChild.cloneNode(true);
+      const box = node.querySelector('.entry-check');
+      node.querySelector('.entry-folder').textContent = r.folder;
+      node.querySelector('.entry-base').textContent = r.base;
+      node.querySelector('.entry-pick').title = r.name;
+      node.querySelector('.entry-size').textContent = formatBytes(r.size);
+      const dl = node.querySelector('.entry-download');
+      if (r.state === 'ok') {
+        box.checked = a.picked.has(r.name);
+        box.addEventListener('change', () => {
+          if (box.checked) a.picked.add(r.name);
+          else a.picked.delete(r.name);
+          renderArchiveBar();
+        });
+        dl.setAttribute('aria-label', `Download ${r.name}`);
+        dl.title = 'Download this file';
+        dl.addEventListener('click', () => unpack([r.name]));
+      } else {
+        node.classList.add('off');
+        box.disabled = true;
+        dl.remove();
+        const why = node.querySelector('.entry-state');
+        why.hidden = false;
+        why.textContent = ROW_STATE[r.state];
+      }
+      list.append(node);
+    }
+  }
+
+  function renderArchiveBar() {
+    const a = state.archive;
+    if (!a) return;
+    const info = selectionInfo(a.rows, a.picked);
+    const all = $('archive-all');
+    all.checked = info.all;
+    all.indeterminate = !info.all && !info.none;
+    all.disabled = a.busy || info.of === 0;
+    $('archive-count').textContent = info.text;
+    $('archive-download').disabled = a.busy || info.none;
+    $('archive-download-label').textContent = downloadLabel(info.count);
+  }
+
+  function renderArchive() {
+    const a = state.archive;
+    if (!a) return;
+    $('archive-meta').textContent = a.format ? archiveSummary(a.format, a.rows) : `${KINDS[a.kind].label} · ${formatBytes(a.file.size)}`;
+    $('archive-error').hidden = !a.error;
+    $('archive-error').textContent = a.error ?? '';
+    $('archive-progress').hidden = !a.busy;
+    $('archive-stop').hidden = !a.busy || !worker;
+    if (!a.busy) $('archive-status').textContent = a.status;
+    $('archive-notes').replaceChildren(...a.notes.map((n) => el('li', { text: n })));
+    $('archive-bar-row').hidden = a.rows.length === 0;
+    $('archive-download').hidden = a.rows.length === 0 && !a.busy;
+    $('archive-panel').setAttribute('aria-busy', String(a.busy));
+    for (const b of $('archive-list').querySelectorAll('.entry:not(.off) .entry-download, .entry:not(.off) .entry-check')) b.disabled = a.busy;
+    renderArchiveBar();
+  }
+
+  $('archive-all').addEventListener('change', (e) => {
+    const a = state.archive;
+    if (!a) return;
+    a.picked = e.target.checked ? pickAll(a.rows) : new Set();
+    for (const box of $('archive-list').querySelectorAll('.entry:not(.off) .entry-check')) box.checked = e.target.checked;
+    renderArchiveBar();
+  });
+  $('archive-download').addEventListener('click', () => {
+    const a = state.archive;
+    if (a) unpack(a.rows.filter((r) => r.state === 'ok' && a.picked.has(r.name)).map((r) => r.name));
+  });
+  $('archive-stop').addEventListener('click', () => {
+    const a = state.archive;
+    if (!a?.busy) return;
+    a.token++;
+    a.busy = false;
+    stopJobs();
+    a.status = 'Stopped. Nothing was saved.';
+    renderArchive();
+  });
+  $('archive-close').addEventListener('click', () => {
+    const id = state.archive?.id;
+    closeArchive();
+    // Back to the archive's Open button, so keyboard focus isn't lost.
+    const at = state.files.findIndex((f) => f.id === id);
+    ($('file-list').children[at]?.querySelector('.open') ?? $('file-input')).focus();
+  });
+  $('make-zip').addEventListener('click', zipFiles);
+
   // ----- wiring -----
 
   $('file-input').addEventListener('change', (e) => {
@@ -554,6 +844,7 @@ function main() {
   $('convert').addEventListener('click', run);
   $('clear-files').addEventListener('click', () => {
     state.files = [];
+    closeArchive();
     renderFiles();
     renderTargets();
     $('file-input').focus();

@@ -61,6 +61,10 @@ export const KINDS = Object.freeze({
   txt: kind('Plain text', ['txt', 'text', 'log'], 'text/plain', 'text'),
   b64: kind('Base64', ['b64', 'base64'], 'text/plain', 'text'),
   hex: kind('Hex dump', ['hex'], 'text/plain', 'text'),
+  // Archives: known by their first bytes only, never by the name, and opened by the page with
+  // archive.js (a list of files to pick from) rather than converted.
+  zip: kind('Zip archive', ['zip'], 'application/zip', 'archive', true),
+  rar: kind('RAR archive', ['rar'], 'application/vnd.rar', 'archive', true),
   // Anything at all (Base64 and hex take any file)
   any: kind('Any file', [], 'application/octet-stream', 'text'),
 });
@@ -167,9 +171,25 @@ export function extensionOf(name) {
 const startsWith = (bytes, sig, at = 0) => sig.every((b, i) => bytes[at + i] === b);
 const ascii = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
 
+// Formats built on zip that keep their own handling: an Excel workbook converts as data, and the
+// rest stay plain files, as they were before archives could be opened.
+const ZIP_BASED = new Set(['xlsx', 'xlsm', 'xltx', 'xltm', 'docx', 'docm', 'dotx', 'dotm', 'pptx', 'pptm', 'potx', 'ppsx', 'vsdx', 'odt', 'ods', 'odp', 'odg']);
+
 /**
- * What a file is: a KINDS id, from its first bytes where they're decisive (images, zip/xlsx),
- * else its extension, else a look at the text. 'any' for anything else.
+ * 'zip' or 'rar' when the bytes start like an archive, else null. The same signatures as
+ * archiveFormat() in archive.js (which this file can't import), plus RAR 1.4 and older, so the
+ * page can say plainly that those aren't supported.
+ */
+export function archiveKind(bytes) {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && ((bytes[2] === 3 && bytes[3] === 4) || (bytes[2] === 5 && bytes[3] === 6) || (bytes[2] === 7 && bytes[3] === 8))) return 'zip';
+  if (ascii(bytes, 0, 6) === 'Rar!\x1a\x07' && (bytes[6] === 0 || (bytes[6] === 1 && bytes[7] === 0))) return 'rar';
+  if (ascii(bytes, 0, 4) === 'RE~^') return 'rar';
+  return null;
+}
+
+/**
+ * What a file is: a KINDS id, from its first bytes where they're decisive (images, archives,
+ * xlsx), else its extension, else a look at the text. 'any' for anything else.
  */
 export function detectKind(name, bytes) {
   const ext = extensionOf(name);
@@ -180,10 +200,12 @@ export function detectKind(name, bytes) {
   if (ascii(bytes, 0, 2) === 'BM' && bytes.length > 26) return 'bmp';
   if (startsWith(bytes, [0, 0, 1, 0]) && bytes.length > 6 && bytes[4] + bytes[5] * 256 > 0) return 'ico';
   if (ascii(bytes, 4, 8) === 'ftyp' && /^avi[fs]$/.test(ascii(bytes, 8, 12))) return 'avif';
-  if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])) return ext === 'xlsx' ? 'xlsx' : 'any';
+  const archive = archiveKind(bytes);
+  if (archive === 'zip' && ZIP_BASED.has(ext)) return ext === 'xlsx' ? 'xlsx' : 'any';
+  if (archive) return archive;
 
   for (const [id, k] of Object.entries(KINDS)) {
-    if (id !== 'any' && k.group !== 'image' && k.exts.includes(ext)) return k.binary || looksLikeText(bytes) ? id : 'any';
+    if (id !== 'any' && k.group !== 'image' && k.group !== 'archive' && k.exts.includes(ext)) return k.binary || looksLikeText(bytes) ? id : 'any';
   }
   if (ext === 'svg' && looksLikeText(bytes)) return 'svg';
   if (!looksLikeText(bytes)) return 'any';
