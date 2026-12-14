@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f0e0b" />
-  <meta name="description" content="JS SPEC CONVERT - convert images, data and text files in your browser. Files never leave your device." />
+  <meta name="description" content="JS SPEC CONVERT - convert images, data and text files, open zips and RARs, and make zips, in your browser. Files never leave your device." />
   <meta name="referrer" content="no-referrer" />
   <title>JS SPEC // CONVERT</title>
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -33,6 +33,7 @@
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></symbol>
   <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M12 3.5v2m0 2v2m0 2v2"/><rect x="10.5" y="13.5" width="3" height="3.5" rx="0.8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.2l2 2.2H19A1.5 1.5 0 0 1 20.5 9.2v8.3A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5Z"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
@@ -83,7 +84,7 @@
       <div class="page-head">
         <p class="eyebrow">CONVERTER <span class="slash" aria-hidden="true">/</span> ON THIS DEVICE</p>
         <h1>Drop it. Swap <span>it</span>.</h1>
-        <p class="lede">Pictures, spreadsheets, text and War Thunder replays, turned into something else right here in your browser. No uploads, no accounts, no hanging about.</p>
+        <p class="lede">Pictures, spreadsheets, text and War Thunder replays, turned into something else right here in your browser. Zips and RARs open here too, and any files can go into a zip. No uploads, no accounts, no hanging about.</p>
       </div>
 
       <ul class="stat-grid" aria-label="At a glance">
@@ -132,7 +133,7 @@
                 <span class="drop-idle"><strong>Drop files here</strong> or <span class="linkish">choose files</span></span>
                 <span class="drop-over" aria-hidden="true">Let go. I've got it.</span>
               </span>
-              <span class="drop-sub">Paste works too: a picture, a file or some text (Ctrl+V). Up to <span id="drop-max">100 MB</span> each.</span>
+              <span class="drop-sub">Drop a zip or RAR to see inside it. Paste works too: a picture, a file or some text (Ctrl+V). Up to <span id="drop-max">100 MB</span> each.</span>
               <span class="drop-formats" id="drop-formats" aria-hidden="true"></span>
               <input id="file-input" type="file" multiple class="sr-only" />
             </label>
@@ -163,7 +164,40 @@
                 <span id="convert-label">Convert</span>
                 <svg class="ico go-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
               </button>
+              <button type="button" id="make-zip" class="ghost-btn zip-btn" hidden>
+                <svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>
+                <span id="make-zip-label">Make a zip</span>
+              </button>
             </div>
+          </section>
+
+          <section class="panel archive-panel" aria-labelledby="archive-heading" id="archive-panel" hidden>
+            <div class="panel-head">
+              <div class="archive-head">
+                <span class="panel-kicker"><svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg> INSIDE THE ARCHIVE</span>
+                <h2 id="archive-heading" class="archive-title"></h2>
+                <p id="archive-meta" class="archive-meta"></p>
+              </div>
+              <div class="head-actions">
+                <button type="button" id="archive-download" class="action-btn" disabled>
+                  <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+                  <span id="archive-download-label">Download selected</span>
+                </button>
+                <button type="button" id="archive-stop" class="ghost-btn" hidden>Stop</button>
+                <button type="button" id="archive-close" class="ghost-btn">Close</button>
+              </div>
+            </div>
+            <p id="archive-error" class="notice bad" role="alert" hidden></p>
+            <div id="archive-progress" class="archive-progress" hidden>
+              <progress id="archive-meter" max="1" aria-labelledby="archive-status"></progress>
+            </div>
+            <p id="archive-status" class="status" role="status" aria-live="polite"></p>
+            <ul id="archive-notes" class="result-notes archive-notes" aria-label="Notes about this archive"></ul>
+            <div class="archive-bar" id="archive-bar-row">
+              <label class="opt check archive-all"><input type="checkbox" id="archive-all" /><span>Select all</span></label>
+              <span id="archive-count" class="archive-count"></span>
+            </div>
+            <ul id="archive-list" class="archive-list" aria-label="Files in the archive"></ul>
           </section>
 
           <section class="panel step-panel" aria-labelledby="results-heading" id="results-panel" hidden>
@@ -214,6 +248,10 @@
       <p class="file-name"></p>
       <p class="file-meta"></p>
     </div>
+    <button type="button" class="ghost-btn open" hidden>
+      <svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>
+      <span>Open</span>
+    </button>
     <label class="file-kind">
       <span class="sr-only">Read it as</span>
       <select class="kind-select"></select>
@@ -242,6 +280,19 @@
         <span>Share</span>
       </button>
     </div>
+  </li>
+</template>
+<template id="archive-item">
+  <li class="entry">
+    <label class="entry-pick">
+      <input type="checkbox" class="entry-check" />
+      <span class="entry-name"><span class="entry-folder"></span><span class="entry-base"></span></span>
+    </label>
+    <span class="entry-size"></span>
+    <button type="button" class="icon-btn entry-download">
+      <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+    </button>
+    <span class="entry-state" hidden></span>
   </li>
 </template>
 </body>

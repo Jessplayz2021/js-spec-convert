@@ -37,6 +37,8 @@ export const STATIC = Object.freeze(Object.fromEntries([
   ['/app.css', ['public/app.css', 'text/css; charset=utf-8']],
   js('app.js'),
   js('pwa.js'),
+  js('archive-view.js'),
+  js('archive-worker.js'),
   js('sw.js'),
   js('convert/core.js'),
   js('convert/index.js'),

@@ -31,7 +31,7 @@ test('detectKind: text kinds by extension, then by a look at the text', () => {
 
 test('detectKind: binary kinds go by extension (xlsx, War Thunder replays)', () => {
   assert.equal(core.detectKind('book.xlsx', t8('PK\u0003\u0004rest')), 'xlsx');
-  assert.equal(core.detectKind('archive.zip', t8('PK\u0003\u0004rest')), 'any');
+  assert.equal(core.detectKind('archive.zip', t8('PK\u0003\u0004rest')), 'zip', 'a zip that is not an Office file opens as an archive');
   assert.equal(core.detectKind('#2026.12.13 20.16.38.wrpl', new Uint8Array([0xe5, 0xac, 0, 0x10, 0, 0])), 'wrpl');
   assert.equal(core.detectKind('replays.wdb', new Uint8Array([1, 0, 0, 0])), 'wdb');
 });

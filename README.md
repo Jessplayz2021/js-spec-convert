@@ -1,11 +1,12 @@
 # JS SPEC // CONVERT
 
-A file converter that runs in your browser: images, spreadsheets and data, text and documents, and War Thunder replays. **Files never leave your device.** They're read, converted and saved by the page itself, and never sent anywhere, not even to the PC CONVERT runs on.
+A file converter that runs in your browser: images, spreadsheets and data, text and documents, and War Thunder replays. It opens zips and RARs and makes zips too, like WinRAR. **Files never leave your device.** They're read, converted and saved by the page itself, and never sent anywhere, not even to the PC CONVERT runs on.
 
 - **Drop, choose or paste** files (a copied picture or some text works too), up to 100 MB each, as many as you like.
 - **Pick what to convert to.** CONVERT works out what each file is from its first bytes and its name, and only offers what makes sense. If it guessed wrong (a CSV saved as `.txt`), pick the right kind under the file's name.
 - **Options** where they matter: size and quality for pictures, delimiters and headers for tables, indentation, line endings and so on. Your choices are remembered on this device.
 - **Download** each result, **Share** it (on a phone), or **Download all** as one `.zip`.
+- **Open zips and RARs**: drop one and see every file inside, with its folder and size. Pick some (or all) and download them, one file as it is or several as a zip. **Make a zip** of any files you drop. See [Zips and RARs](#zips-and-rars).
 - Every result says **what changed**, in plain words: "Resized from 4032x3024 to 1600x1200.", "1 cell started with = and is marked as text so Excel won't run it.", "Left out 1 link that wasn't safe."
 - **Works offline** once opened, and installs as an app on the PC or the iPhone's Home Screen.
 
@@ -83,6 +84,19 @@ From PNG, JPEG, WebP, GIF, BMP, ICO, SVG and AVIF to:
 
 **Pictures from the web are left out** of a Markdown page by default (their description stays, and a note says how many): a picture from another site would tell that site whenever the page is opened. Tick **Keep pictures from the web** to keep them. Links to other sites stay as links.
 
+## Zips and RARs
+
+Zips and RARs (RAR 5, and the older RAR 4) open right in the page, all on this device:
+
+- **Drop, choose or paste one** and it opens: the archive view lists every file with its folder and size, and how many are picked and how big they are together. Every file that can be unpacked starts picked; untick some, or use **Select all**.
+- **Download selected** gives one file as it is, or several as one zip that keeps their folders (so a RAR comes out as a zip). Each file also has its own download button. Big archives show their progress, and **Stop** stops them; the unpacking runs in a worker (`public/archive-worker.js`), so the page never freezes.
+- **Notes in plain words**: files locked with a password, links (shortcuts) and empty folders left out, names changed to be safe, a file with no checksum to check against.
+- **Refusals** say why: password-protected archives, archives in parts (`.part1.rar`, `.z01`), the kinds that can't be read yet, damaged files and zip bombs (see [How it's kept safe](#how-its-kept-safe)).
+- **Make a zip** of any files you drop or choose (one file works too), next to the conversions: `photo.zip` for one file, `files.zip` for several. Repeated names get " (2)".
+- Excel workbooks are zips inside, but they keep converting as data, and other Office files (`.docx`, `.pptx`, OpenDocument) stay plain files. An archive is known by its first bytes, never by its name.
+
+**RARs are opened, never made.** RAR's licence forbids writing a RAR-compatible archiver, so the only archives CONVERT writes are zips.
+
 ## War Thunder replays
 
 CONVERT reads War Thunder's replay files (`.wrpl`, in `%LOCALAPPDATA%\WarThunder\Replays`) and the folder's index (`replays.wdb`), and turns them into JSON or CSV:
@@ -119,7 +133,7 @@ Because conversions happen in the phone's own browser, a photo converted on the 
 2. **This PC, or your own login.** Every request needs `Host: 127.0.0.1:4194` or `localhost:4194` on a loopback connection with no proxy headers, or the tailnet name from `remote.json` through Tailscale Serve with an allowed `Tailscale-User-Login` (others get 403 "This app is private."); anything else gets 421. Request targets that aren't a plain `/path` get 421 too. These are the family's rules, in `lib/remote.mjs`, copied unchanged from QUOTES.
 3. **Only the page's own files are served**, from a fixed list (`STATIC` in `server.mjs`); a test checks it matches `public/` exactly.
 4. **A strict Content-Security-Policy** on every answer: `default-src 'self'`, no inline script or style, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'none'`, `object-src 'none'`. `img-src` also allows `blob:`, for previews of converted pictures and for drawing SVGs.
-5. **No `innerHTML`.** The page builds everything with `textContent`, so a file's name or contents can never become markup; a test scans for it.
+5. **No `innerHTML`.** The page builds everything with `textContent`, so a file's name or contents (an archive's file names too) can never become markup; a test scans every page script for it.
 6. **Hostile files fail safely.** Excel reading caps the total unpacked size (200 MB) and the number of entries, checks every checksum, and refuses `..` paths; the archive engine (zip and RAR, `public/convert/archive.js`) checks what every archive claims before unpacking (1 GB in all, 10,000 entries, a size-to-claim ratio that catches bombs), never grows output past a claimed size, turns every name into a safe relative path, and refuses passwords and archives in parts with a plain message; XML refuses entity declarations; Markdown and HTML nesting is capped; the replay reader refuses impossible sizes, loops and repeated text past a budget without allocating them; tables and workbooks refuse sizes that would run a browser out of memory (over 20 million cells, or 100 million characters in one sheet). An independent review threw attack files at every reader; each fix has a regression test. The tests throw truncated, oversized and randomly damaged files at each of them.
 7. **127.0.0.1 only**, no shell, no child processes.
 
@@ -170,7 +184,7 @@ npm test              # node:test: the server, the core, every converter, the pa
 npm run icons         # redraw public/icons after changing tools/make-icons.mjs
 ```
 
-The converters live in `public/convert/`, one module per family (`image.js`, `data.js`, `text.js`, `games.js`), each exporting a `converters` list. `core.js` defines what a converter is (`id`, `group`, `from`, `to`, `label`, `hint`, `options`, `run()`), detects file kinds and checks every converter when `index.js` loads them: a broken one stops the page loading, with the reason. To add a format, add a converter to a family (or a new family to `index.js`), add any new file to `STATIC` in `server.mjs` and `SHELL` in `public/sw.js` (tests check both), and test it in `tests/`.
+The converters live in `public/convert/`, one module per family (`image.js`, `data.js`, `text.js`, `games.js`), each exporting a `converters` list. `core.js` defines what a converter is (`id`, `group`, `from`, `to`, `label`, `hint`, `options`, `run()`), detects file kinds and checks every converter when `index.js` loads them: a broken one stops the page loading, with the reason. To add a format, add a converter to a family (or a new family to `index.js`), add any new file to `STATIC` in `server.mjs` and `SHELL` in `public/sw.js` (tests check both), and test it in `tests/`. Archives aren't converters: the page opens them with `public/convert/archive.js` directly, through `public/archive-view.js` (the archive view's logic and jobs, tested in Node) and `public/archive-worker.js` (which runs those jobs off the page's thread).
 
 The archive tests use small synthetic archives in `tests/fixtures/archives/` (RAR 4 samples from libarchive; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). To remake them on Windows with WinRAR installed: `node tools/make-archive-fixtures.mjs --libarchive <a libarchive checkout>` (it checks every RAR with UnRAR.exe and rewrites `manifest.json`, the SHA-256 of what each must unpack to).
 
