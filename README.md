@@ -4,7 +4,7 @@ A file converter that runs in your browser: images, spreadsheets and data, text 
 
 Part of **JS Spec**, a family of small local apps by [Jessplayz2021](https://github.com/Jessplayz2021): [js-spec-idm#179](https://github.com/Jessplayz2021/js-spec-idm/issues/179).
 
-**Being built in steps.** This version converts images and data; the rest arrive in the next pull requests, and the full README with the last one.
+**Being built in steps.** This version converts images, data, and text and documents; the rest arrive in the next pull requests, and the full README with the last one.
 
 ## Run it
 
