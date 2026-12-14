@@ -20,3 +20,14 @@ test('data: tables and structured data', () => {
   assert.ok(ids('xml').includes('data-xml-to-json'));
   assert.ok(ids('yaml').includes('data-json-to-json'));
 });
+
+test('text: documents, Base64, hex and encodings', () => {
+  assert.ok(ids('md').includes('text-md-to-html'));
+  assert.ok(ids('html').includes('text-html-to-md'));
+  // "any" alone takes every kind; Fix encoding takes text kinds and unrecognised files, never pictures.
+  assert.ok(ids('png').includes('text-base64-encode'));
+  assert.ok(ids('png').includes('text-hex-dump'));
+  assert.ok(!ids('png').includes('text-fix-encoding'), 'no Fix encoding for pictures');
+  assert.ok(ids('any').includes('text-fix-encoding'), 'but yes for an unrecognised file');
+  assert.ok(ids('csv').includes('text-fix-encoding'), 'and for a CSV Excel saved in Windows-1252');
+});
