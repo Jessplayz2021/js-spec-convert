@@ -31,3 +31,13 @@ test('text: documents, Base64, hex and encodings', () => {
   assert.ok(ids('any').includes('text-fix-encoding'), 'but yes for an unrecognised file');
   assert.ok(ids('csv').includes('text-fix-encoding'), 'and for a CSV Excel saved in Windows-1252');
 });
+
+test('games: War Thunder replays and their index', () => {
+  assert.ok(ids('wrpl').includes('game-wrpl-to-json'));
+  assert.ok(ids('wrpl').includes('game-wrpl-to-csv'));
+  assert.ok(ids('wdb').includes('game-wdb-to-csv'));
+});
+
+test('all four families, 58 conversions', () => {
+  assert.equal(CONVERTERS.length, 58);
+});

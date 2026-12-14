@@ -53,6 +53,8 @@ export const STATIC = Object.freeze(Object.fromEntries([
   js('convert/text.js'),
   js('convert/markdown.js'),
   js('convert/html-text.js'),
+  js('convert/wrpl.js'),
+  js('convert/games.js'),
   ['/favicon.svg', ['public/favicon.svg', 'image/svg+xml']],
   ['/manifest.webmanifest', ['public/manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/apple-touch-icon.png', ['public/icons/icon-180.png', PNG]],
