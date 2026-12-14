@@ -37,6 +37,8 @@ const SHELL = [
   '/convert/text.js',
   '/convert/markdown.js',
   '/convert/html-text.js',
+  '/convert/wrpl.js',
+  '/convert/games.js',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/apple-touch-icon.png',

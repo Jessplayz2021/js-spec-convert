@@ -5,6 +5,7 @@ import { KINDS, checkConverter, takesKind } from './core.js';
 import { converters as image } from './image.js';
 import { converters as data } from './data.js';
 import { converters as text } from './text.js';
+import { converters as games } from './games.js';
 
 function collect(...lists) {
   const all = lists.flat();
@@ -16,7 +17,7 @@ function collect(...lists) {
   return Object.freeze(all);
 }
 
-export const CONVERTERS = collect(image, data, text);
+export const CONVERTERS = collect(image, data, text, games);
 
 /** Converters that take this kind of file, in their families' order (see takesKind in core.js). */
 export function convertersFor(kind) {
