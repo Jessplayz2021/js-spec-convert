@@ -3,6 +3,7 @@
 
 import { KINDS, checkConverter, takesKind } from './core.js';
 import { converters as image } from './image.js';
+import { converters as data } from './data.js';
 
 function collect(...lists) {
   const all = lists.flat();
@@ -14,7 +15,7 @@ function collect(...lists) {
   return Object.freeze(all);
 }
 
-export const CONVERTERS = collect(image);
+export const CONVERTERS = collect(image, data);
 
 /** Converters that take this kind of file, in their families' order (see takesKind in core.js). */
 export function convertersFor(kind) {
