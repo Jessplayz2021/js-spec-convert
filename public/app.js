@@ -3,10 +3,12 @@
 // is built with textContent, never innerHTML, so a file's name or contents can't become markup.
 //
 // The flow: 1 add files (drop, choose, paste) -> 2 pick what to convert them to, with options ->
-// 3 download each result, share it (phone), or download them all as one .zip.
+// 3 download each result, share it (phone), or download them all as one .zip. The step rail and
+// the sidebar's status card follow along. Under it, "What can it become?" is a map of every format,
+// built from the converter registry: pick (or hover) one and what it turns into lights up.
 // The pure helpers at the top are exported for tests/app.test.mjs; main() only runs in a browser.
 
-import { KINDS, GROUPS, MAX_FILE_BYTES, convert, detectKind, formatBytes, makeInput, readOptions, decodeText, safeName, extensionOf, baseName } from './convert/core.js';
+import { KINDS, GROUPS, MAX_FILE_BYTES, convert, detectKind, formatBytes, makeInput, readOptions, decodeText, safeName, extensionOf, baseName, takesKind } from './convert/core.js';
 import { CONVERTERS, convertersFor, readableKinds, converterById } from './convert/index.js';
 
 const OPTIONS_KEY = 'convert.options.v1';
@@ -14,7 +16,10 @@ const LAST_TARGET_KEY = 'convert.lastTarget.v1';
 const HEAD_BYTES = 65536;
 const PREVIEW_TEXT = 1200;
 const GROUP_LABEL = Object.freeze({ image: 'Images', data: 'Data', text: 'Text and documents' });
-const GROUP_ICON = Object.freeze({ image: 'i-image', data: 'i-table', text: 'i-doc' });
+// The map's families: the converter groups, with War Thunder's replays pulled out of Data.
+export const FAMILIES = Object.freeze(['image', 'data', 'text', 'replay']);
+const FAMILY_LABEL = Object.freeze({ image: 'Images', data: 'Data', text: 'Text', replay: 'Replays' });
+const FAMILY_ICON = Object.freeze({ image: 'i-image', data: 'i-table', text: 'i-doc', replay: 'i-replay' });
 
 // ---------- pure helpers (tested in Node) ----------
 
@@ -64,18 +69,67 @@ export function savedOptions(store, converter) {
   return readOptions(converter, store?.[converter.id] ?? {});
 }
 
-/** Each group's conversions as plain sentences for "What it can do". */
-export function catalogue(list = CONVERTERS) {
-  return GROUPS.map((g) => {
-    const byTo = new Map();
-    for (const c of list.filter((x) => x.group === g)) {
-      const froms = c.from.map((k) => (k === 'any' ? 'any file' : KINDS[k].exts[0]?.toUpperCase() ?? KINDS[k].label));
-      const to = KINDS[c.to].exts[0]?.toUpperCase() ?? c.label;
-      byTo.set(to, new Set([...(byTo.get(to) ?? []), ...froms]));
-    }
-    const lines = [...byTo].map(([to, froms]) => `${[...froms].join(', ')} → ${to}`);
-    return { group: g, label: GROUP_LABEL[g], lines, count: list.filter((x) => x.group === g).length };
-  });
+/**
+ * Which family of the map a kind sits in: its group, except that a kind only the game converters
+ * (ids "game-...") read by name is a replay. 'any' (any file) sits with Text.
+ */
+export function familyOf(kind, list = CONVERTERS) {
+  if (kind === 'any') return 'text';
+  const named = list.filter((c) => c.from.includes(kind));
+  if (named.length && named.every((c) => c.id.startsWith('game-'))) return 'replay';
+  return KINDS[kind].group;
+}
+
+/** The short name a format goes by on the map: its first extension in capitals ("ANY" for any file). */
+export function shortName(kind) {
+  return kind === 'any' ? 'ANY' : (KINDS[kind].exts[0] ?? kind).toUpperCase();
+}
+
+/**
+ * What a kind can turn into: `formats` (output kinds, in converter order, no repeats), `tools`
+ * (labels of the converters whose output depends on the file, like "Tidy text") and `count`
+ * (every converter that takes it).
+ */
+export function becomes(kind, list = CONVERTERS) {
+  const usable = list.filter((c) => takesKind(c, kind));
+  return {
+    formats: [...new Set(usable.filter((c) => c.to !== 'any').map((c) => c.to))],
+    tools: usable.filter((c) => c.to === 'any').map((c) => c.label),
+    count: usable.length,
+  };
+}
+
+/** The map: every kind a converter reads or writes, by family, each with what it becomes. */
+export function formatMap(list = CONVERTERS) {
+  const used = new Set(list.flatMap((c) => [...c.from, c.to]));
+  const kinds = Object.keys(KINDS).filter((k) => used.has(k));
+  return FAMILIES.map((family) => ({
+    family,
+    label: FAMILY_LABEL[family],
+    kinds: kinds.filter((k) => familyOf(k, list) === family).map((k) => ({ id: k, name: shortName(k), label: KINDS[k].label, ...becomes(k, list) })),
+  })).filter((f) => f.kinds.length);
+}
+
+/**
+ * The three steps (files, make it, download), each { state: 'locked' | 'active' | 'done', note }.
+ * Plain numbers in, so it can be tested: files (all added), usable (no error), bytes (of the usable
+ * ones), target (the picked converter's label, or null), ready (converted files), busy.
+ */
+export function machineSteps({ files = 0, usable = 0, bytes = 0, target = null, ready = 0, busy = false } = {}) {
+  const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const one = usable
+    ? { state: 'done', note: `${plural(usable, 'file')} · ${formatBytes(bytes)}` }
+    : { state: 'active', note: files ? 'Nothing usable yet' : 'Waiting for files' };
+  let two;
+  if (!usable) two = { state: 'locked', note: 'Then pick a format' };
+  else if (target) two = { state: 'done', note: `→ ${target}` };
+  else two = { state: 'active', note: 'Pick a format' };
+  let three;
+  if (busy) three = { state: 'active', note: 'Converting…' };
+  else if (ready) three = { state: 'done', note: `${plural(ready, 'file')} ready` };
+  else if (usable && target) three = { state: 'active', note: 'Hit Convert' };
+  else three = { state: 'locked', note: 'Then download' };
+  return [one, two, three];
 }
 
 // ---------- browser ----------
@@ -158,9 +212,10 @@ function main() {
     for (const f of state.files) {
       const node = $('file-item').content.firstElementChild.cloneNode(true);
       const kind = f.asKind ?? f.kind;
-      node.classList.add(`g-${KINDS[kind].group}`);
+      const family = familyOf(kind);
+      node.classList.add(`f-${family}`);
       if (f.error) node.classList.add('bad');
-      node.querySelector('.file-ico use').setAttribute('href', `#${f.error ? 'i-warn' : GROUP_ICON[KINDS[kind].group] ?? 'i-file'}`);
+      node.querySelector('.file-ico use').setAttribute('href', `#${f.error ? 'i-warn' : FAMILY_ICON[family] ?? 'i-file'}`);
       node.querySelector('.file-name').textContent = f.name;
       node.querySelector('.file-name').title = f.name;
       node.querySelector('.file-meta').textContent = f.error ?? `${formatBytes(f.size)} · ${KINDS[f.kind].label}${f.asKind ? `, read as ${KINDS[f.asKind].label}` : ''}`;
@@ -188,6 +243,40 @@ function main() {
       list.append(node);
     }
     $('clear-files').hidden = state.files.length === 0;
+    renderMachine();
+  }
+
+  // ----- the machine: the step rail, the panels' states and the sidebar's status card -----
+
+  function renderMachine() {
+    const files = usable();
+    const c = converterById(state.targetId);
+    const ready = state.results.filter((r) => !r.error).length;
+    const steps = machineSteps({
+      files: state.files.length,
+      usable: files.length,
+      bytes: files.reduce((n, f) => n + f.size, 0),
+      target: c && files.length ? c.label : null,
+      ready,
+      busy: state.busy,
+    });
+    [...$('rail').children].forEach((li, i) => {
+      li.dataset.state = steps[i].state;
+      li.querySelector('.rail-note').textContent = steps[i].note;
+      if (steps[i].state === 'active') li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    });
+    ['files-panel', 'target-panel', 'results-panel'].forEach((id, i) => { $(id).dataset.state = steps[i].state; });
+    $('machine-grid').classList.toggle('empty', state.files.length === 0);
+    const n = (count) => (count === 1 ? '1 file' : `${count} files`);
+    const [label, note, mood] = state.busy ? ['CONVERTING', 'Hang tight, nearly there.', 'busy']
+      : ready ? ['DONE', `${n(ready)} ready to download.`, 'done']
+        : files.length && c ? ['ARMED', `${n(files.length)} → ${c.label}. Hit Convert.`, 'loaded']
+        : files.length ? ['LOADED', `${n(files.length)} in. Pick what ${files.length === 1 ? 'it becomes' : 'they become'}.`, 'loaded']
+          : ['READY', 'Feed me a file.', 'ready'];
+    $('side-state').textContent = label;
+    $('side-note').textContent = note;
+    $('side-status').dataset.state = mood;
   }
 
   // ----- targets and options -----
@@ -260,7 +349,9 @@ function main() {
     $('target-hint').textContent = c ? c.hint : files.length ? 'Pick what to convert to.' : '';
     const button = $('convert');
     button.disabled = !c || state.busy || files.length === 0;
+    button.classList.toggle('busy', state.busy);
     $('convert-label').textContent = c ? `Convert ${files.length === 1 ? '1 file' : `${files.length} files`} to ${c.label}` : 'Convert';
+    renderMachine();
     const details = $('options');
     const form = $('options-form');
     form.replaceChildren();
@@ -414,6 +505,7 @@ function main() {
     }
     $('download-all').hidden = state.results.filter((r) => !r.error).length < 2;
     $('results-panel').hidden = state.results.length === 0;
+    renderMachine();
   }
 
   function download(name, bytes, mime) {
@@ -506,10 +598,20 @@ function main() {
     }
   });
 
-  renderCatalogue();
+  const choose = () => $('file-input').click();
+  $('top-choose').addEventListener('click', choose);
+
+  renderStats();
+  renderMap(choose);
+  renderMachine();
   fetch('/health', { headers: { accept: 'application/json' } })
     .then((r) => r.json())
-    .then((h) => { $('version').textContent = h.version ? `v${h.version}` : ''; })
+    .then((h) => {
+      if (!h.version) return;
+      $('version').textContent = `v${h.version}`;
+      $('side-version').textContent = `v${h.version}`;
+      $('brand-version').textContent = `/ ${h.version}`;
+    })
     .catch(() => {});
   import('./pwa.js').then((m) => m.initPwa()).catch(() => {});
 }
@@ -520,17 +622,129 @@ function detectKindFromType(type) {
   return Object.keys(KINDS).find((k) => KINDS[k].group === 'image' && KINDS[k].mime === type) ?? 'any';
 }
 
-function renderCatalogue() {
-  const box = document.getElementById('catalogue');
-  box.replaceChildren();
-  for (const g of catalogue()) {
-    const card = el('div', { class: `cat g-${g.group}` });
-    const h = el('h3');
-    h.append(icon(GROUP_ICON[g.group]), document.createTextNode(`${g.label} (${g.count})`));
-    card.append(h);
-    for (const line of g.lines) card.append(el('p', { text: line }));
-    box.append(card);
+// ---------- the numbers, the sidebar's families and the map (all from the registry) ----------
+
+function renderStats() {
+  const $ = (id) => document.getElementById(id);
+  const map = formatMap();
+  const formats = map.flatMap((f) => f.kinds).filter((k) => k.id !== 'any');
+  $('stat-conversions').textContent = String(CONVERTERS.length);
+  $('stat-conversions-sub').textContent = map.map((f) => f.label).join(' · ');
+  $('stat-formats').textContent = String(formats.length);
+  const [amount, unit] = formatBytes(MAX_FILE_BYTES).split(' ');
+  $('stat-max').replaceChildren(document.createTextNode(`${amount} `), el('small', { text: unit }));
+  $('drop-max').textContent = formatBytes(MAX_FILE_BYTES);
+  $('map-kicker').textContent = `THE MAP / ${formats.length} FORMATS / ${CONVERTERS.length} CONVERSIONS`;
+  $('drop-formats').replaceChildren(...formats.map((k) => el('span', { class: `tag f-${familyOf(k.id)}`, text: k.name })));
+  $('family-nav').replaceChildren(...map.map((f) => {
+    const a = el('a', { class: 'nav-item', href: `#fam-${f.family}` });
+    a.append(icon(FAMILY_ICON[f.family]), el('span', { text: f.label }), el('span', { class: 'nav-extra', text: `${f.kinds.length}` }));
+    a.setAttribute('aria-label', `${f.label}: ${f.kinds.length} formats`);
+    return a;
+  }));
+}
+
+/** "PNG image" already says PNG; "Excel workbook" gets "XLSX, " in front (the name says what's on the chip). */
+function chipName(k) {
+  return k.label.toUpperCase().includes(k.name) ? k.label : `${k.name}, ${k.label}`;
+}
+
+function renderMap(choose) {
+  const $ = (id) => document.getElementById(id);
+  const board = $('board');
+  const byId = new Map();
+  for (const fam of formatMap()) {
+    const title = el('h3', { class: 'family-title', id: `fam-${fam.family}` });
+    title.append(icon(FAMILY_ICON[fam.family]), el('span', { text: fam.label }), el('small', { text: `${fam.kinds.length} formats` }));
+    const chips = el('div', { class: 'chips' });
+    for (const k of fam.kinds) {
+      byId.set(k.id, { ...k, family: fam.family });
+      const b = el('button', { type: 'button', class: `fmt f-${fam.family}`, text: k.name, title: k.label });
+      b.dataset.kind = k.id;
+      b.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-label', chipName(k));
+      chips.append(b);
+    }
+    board.append(el('div', { class: `family f-${fam.family}` }, title, chips));
   }
+
+  let pinned = null;
+  let shown;
+  function show(kind) {
+    if (kind === shown) return;
+    shown = kind;
+    const info = kind ? byId.get(kind) : null;
+    const lit = new Set(info?.formats ?? []);
+    board.classList.toggle('focused', Boolean(info));
+    for (const b of board.querySelectorAll('.fmt')) {
+      b.classList.toggle('src', b.dataset.kind === kind);
+      b.classList.toggle('lit', b.dataset.kind !== kind && lit.has(b.dataset.kind));
+    }
+    renderReadout(info);
+  }
+
+  function renderReadout(info) {
+    const box = $('readout');
+    box.replaceChildren();
+    box.classList.toggle('idle', !info);
+    if (!info) {
+      box.append(
+        el('span', { class: 'panel-kicker', text: 'NOTHING PICKED YET' }),
+        el('p', { class: 'readout-big mono', text: '?' }),
+        el('p', { class: 'readout-lede', text: "Pick a format and I'll show you every way out of it. Hovering works too." }),
+      );
+      const legend = el('ul', { class: 'legend', 'aria-label': 'Families' });
+      for (const fam of formatMap()) legend.append(el('li', { class: `f-${fam.family}` }, el('span', { class: 'dot' }), el('span', { text: fam.label }), el('b', { class: 'mono', text: String(fam.kinds.length) })));
+      box.append(legend);
+      return;
+    }
+    box.append(
+      el('span', { class: 'panel-kicker', text: `FROM / ${FAMILY_LABEL[info.family].toUpperCase()}` }),
+      el('div', { class: 'readout-head' },
+        el('p', { class: `readout-big mono f-${info.family}`, text: info.name }),
+        el('p', { class: 'readout-label' }, el('span', { text: info.id === 'any' ? 'Any file at all' : info.label.toUpperCase() === info.name ? `${FAMILY_LABEL[info.family]} file` : info.label }), el('span', { class: 'readout-count', text: `${info.count} ${info.count === 1 ? 'way' : 'ways'} out` }))),
+    );
+    box.append(el('p', { class: 'readout-sub', text: 'TURNS INTO' }));
+    const outs = el('ul', { class: 'outs', 'aria-label': `${info.label} turns into` });
+    for (const k of info.formats) {
+      const li = el('li', { class: `out f-${familyOf(k)}`, title: KINDS[k].label });
+      li.append(el('span', { class: 'dot', 'aria-hidden': 'true' }), document.createTextNode(shortName(k)));
+      outs.append(li);
+    }
+    box.append(outs);
+    if (info.tools.length) {
+      box.append(el('p', { class: 'readout-sub', text: 'ALSO' }));
+      box.append(el('ul', { class: 'tools' }, ...info.tools.map((t) => el('li', { text: t }))));
+    }
+    const go = el('button', { type: 'button', class: 'ghost-btn readout-go' }, icon('i-upload'), el('span', { text: info.id === 'any' ? 'Got a file? Bring it' : `${info.name} in hand? Bring it` }));
+    go.addEventListener('click', choose);
+    box.append(go);
+  }
+
+  board.addEventListener('click', (e) => {
+    const b = e.target.closest('.fmt');
+    if (!b) return;
+    pinned = pinned === b.dataset.kind ? null : b.dataset.kind;
+    for (const x of board.querySelectorAll('.fmt')) x.setAttribute('aria-pressed', String(x.dataset.kind === pinned));
+    shown = undefined;
+    show(pinned);
+    const info = byId.get(pinned);
+    $('map-live').textContent = info
+      ? `${info.label}: ${info.count} ways out. Turns into ${info.formats.map(shortName).join(', ')}${info.tools.length ? `, plus ${info.tools.join(', ')}` : ''}.`
+      : 'Nothing picked.';
+  });
+  // Hover previews (a mouse only: on a touch screen a tap is a pick); leaving shows the pick again.
+  board.addEventListener('pointerover', (e) => {
+    const b = e.target.closest('.fmt');
+    if (b && e.pointerType === 'mouse') show(b.dataset.kind);
+  });
+  board.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') show(pinned); });
+  board.addEventListener('focusin', (e) => {
+    const b = e.target.closest('.fmt');
+    if (b && b.matches(':focus-visible')) show(b.dataset.kind);
+  });
+  board.addEventListener('focusout', (e) => { if (!board.contains(e.relatedTarget)) show(pinned); });
+  show(null);
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
