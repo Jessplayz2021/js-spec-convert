@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "JS SPEC // CONVERT",
+  "short_name": "Convert",
+  "description": "Convert images, data and text files on this device. Files never leave it.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f0e0b",
+  "theme_color": "#0f0e0b",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
