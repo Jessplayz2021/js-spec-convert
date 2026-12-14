@@ -1,0 +1,17 @@
+{
+  "name": "js-spec-convert",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JS SPEC // CONVERT - a file converter that runs in your browser: images, data, text and War Thunder replays. Files never leave your device.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node server.mjs --demo",
+    "icons": "node tools/make-icons.mjs",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "license": "MIT"
+}
