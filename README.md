@@ -120,7 +120,7 @@ Because conversions happen in the phone's own browser, a photo converted on the 
 3. **Only the page's own files are served**, from a fixed list (`STATIC` in `server.mjs`); a test checks it matches `public/` exactly.
 4. **A strict Content-Security-Policy** on every answer: `default-src 'self'`, no inline script or style, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'none'`, `object-src 'none'`. `img-src` also allows `blob:`, for previews of converted pictures and for drawing SVGs.
 5. **No `innerHTML`.** The page builds everything with `textContent`, so a file's name or contents can never become markup; a test scans for it.
-6. **Hostile files fail safely.** Zip and Excel reading cap the total unpacked size (200 MB) and the number of entries, check every checksum, and refuse `..` paths; XML refuses entity declarations; Markdown and HTML nesting is capped; the replay reader refuses impossible sizes, loops and repeated text past a budget without allocating them; tables and workbooks refuse sizes that would run a browser out of memory (over 20 million cells, or 100 million characters in one sheet). An independent review threw attack files at every reader; each fix has a regression test. The tests throw truncated, oversized and randomly damaged files at each of them.
+6. **Hostile files fail safely.** Excel reading caps the total unpacked size (200 MB) and the number of entries, checks every checksum, and refuses `..` paths; the archive engine (zip and RAR, `public/convert/archive.js`) checks what every archive claims before unpacking (1 GB in all, 10,000 entries, a size-to-claim ratio that catches bombs), never grows output past a claimed size, turns every name into a safe relative path, and refuses passwords and archives in parts with a plain message; XML refuses entity declarations; Markdown and HTML nesting is capped; the replay reader refuses impossible sizes, loops and repeated text past a budget without allocating them; tables and workbooks refuse sizes that would run a browser out of memory (over 20 million cells, or 100 million characters in one sheet). An independent review threw attack files at every reader; each fix has a regression test. The tests throw truncated, oversized and randomly damaged files at each of them.
 7. **127.0.0.1 only**, no shell, no child processes.
 
 ## JS SPEC hub
@@ -172,8 +172,10 @@ npm run icons         # redraw public/icons after changing tools/make-icons.mjs
 
 The converters live in `public/convert/`, one module per family (`image.js`, `data.js`, `text.js`, `games.js`), each exporting a `converters` list. `core.js` defines what a converter is (`id`, `group`, `from`, `to`, `label`, `hint`, `options`, `run()`), detects file kinds and checks every converter when `index.js` loads them: a broken one stops the page loading, with the reason. To add a format, add a converter to a family (or a new family to `index.js`), add any new file to `STATIC` in `server.mjs` and `SHELL` in `public/sw.js` (tests check both), and test it in `tests/`.
 
+The archive tests use small synthetic archives in `tests/fixtures/archives/` (RAR 4 samples from libarchive; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). To remake them on Windows with WinRAR installed: `node tools/make-archive-fixtures.mjs --libarchive <a libarchive checkout>` (it checks every RAR with UnRAR.exe and rewrites `manifest.json`, the SHA-256 of what each must unpack to).
+
 `CONVERT_REAL_REPLAYS=<folder>` runs one extra test against real replays on this PC (read-only, prints nothing personal); without it, that test is skipped.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The RAR reader is ported from libarchive (BSD 2-Clause): see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). CONVERT reads RAR archives but never writes them.
