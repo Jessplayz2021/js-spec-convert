@@ -9,15 +9,15 @@
 // What it reads:
 //   RAR 5: stored and compressed files, solid archives, the delta, x86 (E8, E8E9) and ARM
 //          filters; checks CRC-32 or BLAKE2sp, whichever the archive has.
-//   RAR 4: (and 2.9 / 3.x) stored and compressed files, the standard filters (delta, x86 E8
-//          and E8E9, RGB, audio); checks CRC-32. Files packed by RAR 1.5 to 2.x can be listed,
-//          and unpacked when they were stored.
+//   RAR 4: (and 2.9 / 3.x) stored and compressed files, PPMd ("best for text") blocks, the
+//          standard filters (delta, x86 E8 and E8E9, RGB, audio); checks CRC-32. Files packed by
+//          RAR 1.5 to 2.x can be listed, and unpacked when they were stored.
 // What it refuses, with a message: passwords (files or the whole file list), archives in
-// several parts, solid RAR 4 archives, RAR 4 PPMd ("best for text") data, RAR 1.4 and older, RAR 5 archives that need WinRAR 7's
+// several parts, solid RAR 4 archives, RAR 1.4 and older, RAR 5 archives that need WinRAR 7's
 // larger dictionaries, Itanium and custom (non-standard) RAR 4 filters, the limits in
 // archive-safe.js. Links are left out with a note.
 //
-// The decompressors (rar5.js, rar4.js) are ported from libarchive (BSD-2-Clause);
+// The decompressors (rar5.js, rar4.js, ppmd7.js) are ported from libarchive (BSD-2-Clause);
 // see THIRD-PARTY-NOTICES.md. Nothing here comes from RARLAB's unrar source.
 
 import { crc32 } from './deflate.js';
@@ -26,6 +26,7 @@ import { Rar5Decoder, RarDataError } from './rar5.js';
 import { Rar4Decoder, RarUnsupported } from './rar4.js';
 import { Budget, Output, assignSafeNames, checkClaims, decodeName, extractionNotes, plainErrors, readLimits, refuse, short } from './archive-safe.js';
 import { emptyFolders } from './unzip.js';
+import { formatBytes } from './core.js';
 
 const WHAT = 'This RAR archive';
 const DAMAGED = "This RAR archive is damaged, so it can't be opened.";
@@ -364,12 +365,12 @@ function problem(e, format) {
   return null;
 }
 
-function unsupportedMessage(err) {
+function unsupportedMessage(err, limits) {
   switch (err.message) {
     case 'itanium':
       return 'uses RAR\'s filter for Itanium programs, which isn\'t supported.';
-    case 'ppmd':
-      return 'was packed with RAR\'s "best for text" method (PPMd), which isn\'t supported yet.';
+    case 'ppmd-memory':
+      return `needs more than ${formatBytes(limits.maxPpmdMemory)} of memory to unpack, which is more than allowed.`;
     default:
       return 'uses a RAR filter that isn\'t one of the standard ones, so it can\'t be unpacked.';
   }
@@ -396,11 +397,11 @@ function decode(e, format, bytes, out, limits, decoder) {
       } else if (!e.solid) d.reset();
       d.decodeFile(packed, e.size, e.dict, out);
     } else {
-      new Rar4Decoder().decodeFile(packed, e.size, out);
+      new Rar4Decoder(limits).decodeFile(packed, e.size, out);
     }
   } catch (err) {
     if (err instanceof RarDataError) throw fileError(e, 'is damaged and can\'t be unpacked.');
-    if (err instanceof RarUnsupported) throw fileError(e, unsupportedMessage(err));
+    if (err instanceof RarUnsupported) throw fileError(e, unsupportedMessage(err, limits));
     throw err;
   }
 }

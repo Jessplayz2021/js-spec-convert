@@ -1,6 +1,6 @@
-// JS SPEC // CONVERT - the RAR 2.9 / 3.x / 4.x decompressor (LZ with Huffman tables and the
-// standard filters), used by rar.js. Extraction only: CONVERT never writes RAR archives. PPMd
-// blocks (WinRAR's "best for text" mode) are refused for now.
+// JS SPEC // CONVERT - the RAR 2.9 / 3.x / 4.x decompressor (LZ with Huffman tables, PPMd
+// blocks, and the standard filters), used by rar.js. Extraction only: CONVERT never writes RAR
+// archives.
 //
 // Ported from libarchive's archive_read_support_format_rar.c, reorganised for whole files held
 // in memory. Its notice:
@@ -34,10 +34,11 @@
 // a built-in version of each (delta, x86 E8 and E8E9, RGB, audio). Anything else is refused.
 //
 // Differences from libarchive: one file at a time (no solid archives, which libarchive doesn't
-// read either); back-references before the start of the file are refused; filters that repeat
-// on the same block are chained.
+// read either); back-references before the start of the file are refused; filters in PPMd
+// blocks are read (libarchive refuses them); filters that repeat on the same block are chained.
 
 import { crc32 } from './deflate.js';
+import { Ppmd7, RangeDecoder } from './ppmd7.js';
 import { RarDataError } from './rar5.js';
 
 const bad = (why) => new RarDataError(why);
@@ -325,6 +326,11 @@ function runAudio(input, length, channels) {
 
 // ---- the decoder --------------------------------------------------------------------------
 export class Rar4Decoder {
+  /** `maxPpmdMemory` caps the memory a PPMd block may ask for. */
+  constructor({ maxPpmdMemory }) {
+    this.maxPpmdMemory = maxPpmdMemory;
+  }
+
   /** Decodes one (non-solid) file's packed data into `out`, which must end up `size` long. */
   decodeFile(packed, size, out) {
     let w = 0x10000;
@@ -344,6 +350,9 @@ export class Rar4Decoder {
     this.lastLowOffset = 0;
     this.lowOffsetRepeats = 0;
     this.newTable = true;
+    this.ppm = false;
+    this.model = null;
+    this.escape = 2;
     this.filters = [];
     this.progs = [];
     this.lastFilterNum = 0;
@@ -355,7 +364,9 @@ export class Rar4Decoder {
         if (this.pos - this.lastWrite > w - 0x400) throw bad('a filter block too big for the window');
       }
       if (this.newTable) this.parseCodes();
-      else if (!this.lzStep()) break;
+      else if (this.ppm) {
+        if (!this.ppmStep()) break;
+      } else if (!this.lzStep()) break;
     }
     this.flush();
     if (this.lastWrite !== size) throw bad('less data than the header said');
@@ -520,7 +531,34 @@ export class Rar4Decoder {
   parseCodes() {
     const br = this.br;
     br.align();
-    if (br.bits(1)) throw new RarUnsupported('ppmd'); // a PPMd block
+    if (br.bits(1)) {
+      // PPMd block
+      const flags = br.bits(7);
+      let memory = 0;
+      if (flags & 0x20) memory = (br.bits(8) + 1) << 20;
+      this.escape = flags & 0x40 ? br.bits(8) : 2;
+      if (flags & 0x20) {
+        let maxOrder = (flags & 0x1f) + 1;
+        if (maxOrder > 16) maxOrder = 16 + (maxOrder - 16) * 3;
+        if (maxOrder === 1) throw bad('a PPMd block that isn\'t valid');
+        if (memory > this.maxPpmdMemory) throw new RarUnsupported('ppmd-memory');
+        if (!this.model || this.model.size !== memory) this.model = null;
+        this.model = this.model || new Ppmd7(memory);
+        this.rc = new RangeDecoder(() => br.bits(8));
+        if (!this.rc.init()) throw bad('a PPMd block that isn\'t valid');
+        this.model.init(maxOrder);
+        this.ppmValid = true;
+      } else {
+        if (!this.ppmValid) throw bad('a PPMd block that isn\'t valid');
+        if (!this.rc.init()) throw bad('a PPMd block that isn\'t valid');
+      }
+      if (flags & 0x40) this.model.initEsc = this.escape;
+      this.ppm = true;
+      this.newTable = false;
+      return;
+    }
+
+    this.ppm = false;
     this.lastLowOffset = 0;
     this.lowOffsetRepeats = 0;
     if (!br.bits(1)) this.lengthTable.fill(0);
@@ -557,6 +595,45 @@ export class Rar4Decoder {
     this.lowOffsetCode = new Huffman(t, MAINCODE_SIZE + OFFSETCODE_SIZE, LOWOFFSETCODE_SIZE);
     this.lengthCode = new Huffman(t, MAINCODE_SIZE + OFFSETCODE_SIZE + LOWOFFSETCODE_SIZE, LENGTHCODE_SIZE);
     this.newTable = false;
+  }
+
+  // ---- PPMd -------------------------------------------------------------------------------
+  ppmSymbol() {
+    const s = this.model.decodeSymbol(this.rc);
+    if (s < 0) throw bad('PPMd data that isn\'t valid');
+    return s;
+  }
+
+  ppmStep() {
+    const sym = this.ppmSymbol();
+    if (sym !== this.escape) {
+      this.literal(sym);
+      return true;
+    }
+    const code = this.ppmSymbol();
+    switch (code) {
+      case 0:
+        this.newTable = true;
+        return true;
+      case 2:
+        return false;
+      case 3:
+        this.readFilter(() => this.ppmSymbol());
+        return true;
+      case 4: {
+        let offset = 0;
+        for (let i = 2; i >= 0; i--) offset |= this.ppmSymbol() << (i * 8);
+        const length = this.ppmSymbol();
+        this.match(offset + 2, length + 32);
+        return true;
+      }
+      case 5:
+        this.match(1, this.ppmSymbol() + 4);
+        return true;
+      default:
+        this.literal(sym);
+        return true;
+    }
   }
 
   // ---- LZ (expand) ------------------------------------------------------------------------

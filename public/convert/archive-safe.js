@@ -26,6 +26,8 @@ export const ARCHIVE_LIMITS = Object.freeze({
    * that claim passes 16 MB. Real archives stay far below it; bombs don't.
    */
   maxRatio: 10000,
+  /** The most memory a RAR 4 PPMd model may ask for (the format allows 256 MB). */
+  maxPpmdMemory: 256 * 1024 * 1024,
 });
 
 const RATIO_FLOOR = 16 * 1024 * 1024;

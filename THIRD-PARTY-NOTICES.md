@@ -13,6 +13,7 @@ comes from RARLAB's unrar source.
 | --- | --- | --- |
 | `public/convert/rar5.js` | `libarchive/archive_read_support_format_rar5.c` | Copyright (c) 2018 Grzegorz Antoniak (http://antoniak.org) |
 | `public/convert/rar4.js` | `libarchive/archive_read_support_format_rar.c` | Copyright (c) 2003-2007 Tim Kientzle; Copyright (c) 2011 Andres Mejia |
+| `public/convert/ppmd7.js` | `libarchive/archive_ppmd7.c` | Public domain: Igor Pavlov (2010), based on PPMd var.H (2001) by Dmitry Shkarin |
 
 These test files are libarchive's, decoded from its `libarchive/test/*.rar.uu` files by
 `tools/make-archive-fixtures.mjs`:
