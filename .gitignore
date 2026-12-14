@@ -1,0 +1,11 @@
+# CONVERT keeps nothing, but keep local scratch and samples out of Git.
+*.local.*
+*.local
+*.local/
+node_modules/
+*.log
+*.tmp
+.DS_Store
+# Real War Thunder replays hold player names and chat: never commit one.
+*.wrpl
+*.wdb
