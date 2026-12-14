@@ -11,7 +11,7 @@
 //   only        extractArchive only: names as listArchive gives them (array or Set), or a
 //               function given each entry
 //   onProgress  extractArchive only: called after each file with { done, total, name, bytes }
-//   maxTotal, maxEntry, maxEntries, maxNameBytes, maxRatio: see archive-safe.js
+//   maxTotal, maxEntry, maxEntries, maxNameBytes, maxRatio, maxPpmdMemory: see archive-safe.js
 //
 // Names always come back as safe relative paths ("a/b.txt": no drive, no leading slash, no
 // "..", no device names, no control characters), unique ignoring case. Anything that goes

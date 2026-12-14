@@ -13,16 +13,9 @@ const REFUSALS = {
   parts: /one part of a set .*several parts aren't supported yet/,
   'solid|password': /solid RAR 4 archive, which isn't supported yet|password/,
 };
-// Archives that unpack with UnRAR.exe but use something CONVERT doesn't read yet.
-const NOT_YET = { 'rar4-filter.rar': /"f2500\.bin" in the RAR archive was packed with RAR's "best for text" method \(PPMd\), which isn't supported yet/ };
 
 for (const [name, want] of Object.entries(MANIFEST)) {
-  if (NOT_YET[name]) {
-    test(`${name}: refused for now, with a clear message`, async () => {
-      await refusesQuickly(assert, () => extractArchive(fixture(name)), NOT_YET[name]);
-      assert.ok((await listArchive(fixture(name))).entries.length > 0);
-    });
-  } else if (want.files) {
+  if (want.files) {
     test(`${name}: every file unpacks to exactly what went in`, async () => {
       const bytes = fixture(name);
       const { format, files } = await extractArchive(bytes);
@@ -122,6 +115,12 @@ test('RAR 5 damage is caught by the checksum', async () => {
   const blake = fixture('rar5-blake2.rar').slice();
   blake[blake.length - 40] ^= 0x10; // inside the last file's packed data
   await assert.rejects(extractArchive(blake), /damaged/);
+});
+
+test('RAR 4 PPMd and filters: the libarchive sample decodes', async () => {
+  // One small sample has all three: an LZ block with a delta filter, then a PPMd block.
+  const filter = await extractArchive(fixture('rar4-filter.rar'));
+  assert.equal(filter.files[0].bytes.length, 10000);
 });
 
 test('notes say what was left out: links and empty folders', async () => {

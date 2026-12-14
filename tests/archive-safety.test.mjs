@@ -135,6 +135,10 @@ test('header sizes are never trusted: liars are caught while unpacking, without 
   assert.ok(performance.now() - t < 1000);
 });
 
+test('memory: a RAR 4 PPMd block may not ask for more than allowed', async () => {
+  await refusesQuickly(assert, () => extractArchive(fixture('rar4-filter.rar'), { maxPpmdMemory: 1024 }), /needs more than 1 KB of memory/);
+});
+
 test('newer RAR 5 methods (WinRAR 7 large dictionaries) are refused clearly', async () => {
   const v7 = rar5CompInfo(fixture('rar5-normal.rar'), 'notes/frost.txt', (ci) => (ci & ~0x3f) | 1);
   await refusesQuickly(assert, () => extractArchive(v7, { only: ['notes/frost.txt'] }), /newer RAR method/);

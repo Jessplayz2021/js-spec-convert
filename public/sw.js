@@ -40,6 +40,7 @@ const SHELL = [
   '/convert/rar.js',
   '/convert/rar5.js',
   '/convert/rar4.js',
+  '/convert/ppmd7.js',
   '/convert/blake2sp.js',
   '/convert/xml.js',
   '/convert/text.js',

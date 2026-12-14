@@ -56,6 +56,7 @@ export const STATIC = Object.freeze(Object.fromEntries([
   js('convert/rar.js'),
   js('convert/rar5.js'),
   js('convert/rar4.js'),
+  js('convert/ppmd7.js'),
   js('convert/blake2sp.js'),
   js('convert/xml.js'),
   js('convert/text.js'),
