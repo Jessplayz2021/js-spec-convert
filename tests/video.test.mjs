@@ -55,6 +55,10 @@ function browser({ audio = true, supports = () => true, tick = () => {} } = {}) 
     requestVideoFrameCallback() { return 3; }
     cancelVideoFrameCallback(id) { log.cancelled = id; }
     async play() {
+      assert.notEqual(log.recorder.state, 'recording', 'skip playback startup time');
+      this.onplaying();
+      assert.equal(log.recorder.state, 'recording');
+      assert.equal(this.onplaying, null, 'buffering cannot start a second recording');
       this.ontimeupdate();
       tick(log.recorder);
       this.ended = true;

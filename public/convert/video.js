@@ -129,8 +129,17 @@ export async function resizeVideo(file, {
           video.onended = () => {
             if (recorder.state === 'recording') recorder.stop();
           };
-          recorder.start(1000);
-          draw();
+          // Loading the first 4K frame can take time. Start both tracks when playback
+          // actually begins, so the recorder does not encode startup time as a still.
+          video.onplaying = () => {
+            video.onplaying = null;
+            try {
+              recorder.start(1000);
+              draw();
+            } catch {
+              reject(encodeError());
+            }
+          };
           video.play().catch(() => reject(new ConvertError('The video could not start. Try playing the original first.')));
         } catch (error) {
           reject(error);
@@ -156,7 +165,7 @@ export async function resizeVideo(file, {
   } finally {
     listeners.abort();
     clearTimeout(timer);
-    video.onloadeddata = video.onerror = video.ontimeupdate = video.onended = null;
+    video.onloadeddata = video.onplaying = video.onerror = video.ontimeupdate = video.onended = null;
     if (frame !== undefined) video.cancelVideoFrameCallback(frame);
     if (recorder) {
       recorder.onerror = recorder.ondataavailable = recorder.onstop = null;

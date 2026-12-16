@@ -43,7 +43,7 @@ The format map covers 58 conversions in three groups. Video and archives have de
 
 Choose **Video quality**, or drop a single video into Convert. Choose **Original**, **4K (2160p)**, **1440p**, **1080p**, **720p**, **480p** or **360p**, then **Smaller file**, **Balanced** or **High**. The defaults are 1080p and Balanced when the source is large enough. The short edge sets the size for both landscape and portrait. Presets that would enlarge the picture are disabled.
 
-**Keep sound** is on by default. Export to MP4 or WebM, depending on which codecs the browser supports. Choose **Export video**, keep the window visible, then **Download** the new copy. The browser plays and records the clip in real time, up to 30 fps. The size shown is an estimate. Video input streams from your file without the normal 100 MB cap. Output is held in memory and limited to 512 MB. Extra audio tracks, subtitles, HDR and metadata may be lost. Use **Stop** to discard an export in progress.
+**Keep sound** is on by default. Export to MP4 or WebM, depending on which codecs the browser supports. Choose **Export video**, keep the window visible, then **Download** the new copy. The browser plays and records the clip in real time, up to 30 fps. Timing and frame rate can vary under load. The size shown is an estimate. Video input streams from your file without the normal 100 MB cap. Output is held in memory and limited to 512 MB. Extra audio tracks, subtitles, HDR and metadata may be lost. Use **Stop** to discard an export in progress.
 
 ### Images
 
