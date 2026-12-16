@@ -482,3 +482,16 @@ h2 { font-size: 19px; font-weight: 700; line-height: 1.2; }
 @media (min-width: 1101px) {
   .machine:not(.empty) #files-panel { position: sticky; top: 84px; }
 }
+
+/* The archive and video tools are also reachable when the sidebar is collapsed. */
+button.nav-item { border: 0; background: transparent; font-family: inherit; text-align: left; }
+.quick-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.quick-tools a { text-decoration: none; }
+.video-mode #main > :not(#video-panel), .video-mode .workspace { display: none; }
+.machine .archive-panel { order: -1; scroll-margin-top: 80px; }
+.archive-panel .panel-head { flex-wrap: wrap; }
+.archive-panel .head-actions { justify-content: flex-start; }
+.archive-mode .stat-grid, .archive-mode .rail, .archive-mode .workspace,
+.archive-mode .page-head > :not(.quick-tools) { display: none; }
+.archive-mode .quick-tools { margin-top: 0; }
+.archive-mode .content { padding-top: 22px; }

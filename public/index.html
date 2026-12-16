@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f0e0b" />
-  <meta name="description" content="JS SPEC CONVERT - convert images, data and text files, open zips and RARs, and make zips, in your browser. Files never leave your device." />
+  <meta name="description" content="JS SPEC CONVERT - convert videos, images, data and text files, open zips and RARs, and make zips, in your browser. Files never leave your device." />
   <meta name="referrer" content="no-referrer" />
   <title>JS SPEC // CONVERT</title>
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -15,6 +15,8 @@
   <meta name="apple-mobile-web-app-title" content="Convert" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/archive-tools.css" />
+  <link rel="stylesheet" href="/video.css" />
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -56,6 +58,8 @@
     <p class="nav-label">CONVERT</p>
     <nav class="nav" aria-label="Converter">
       <a class="nav-item active" href="#machine"><svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg><span>Convert a file</span></a>
+      <button type="button" class="nav-item" id="nav-archive"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span>Open ZIP or RAR</span></button>
+      <a class="nav-item" href="#video"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg><span>Video quality</span></a>
       <a class="nav-item" href="#map"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span>What can it become</span></a>
     </nav>
     <p class="nav-label nav-label-second">FORMATS</p>
@@ -81,10 +85,99 @@
     </div>
 
     <main id="main" class="content" tabindex="-1">
+      <section id="video-panel" aria-labelledby="video-heading" hidden>
+        <a class="video-back" href="#machine"><svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>Back to Convert</a>
+        <div class="panel step-panel video-source" id="video-source" data-state="active">
+          <div class="panel-head">
+            <div>
+              <span class="panel-kicker"><span class="num">01</span> SOURCE</span>
+              <h2 id="video-heading" tabindex="-1">Video quality</h2>
+            </div>
+            <div id="video-file-actions" class="head-actions" hidden>
+              <button type="button" class="ghost-btn" id="video-change">Change video</button>
+              <button type="button" class="ghost-btn" id="video-clear">Clear</button>
+            </div>
+          </div>
+          <label id="video-drop" class="drop" for="video-input">
+            <span class="drop-mark"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg></span>
+            <span class="drop-main">
+              <span class="drop-idle"><strong>Drop a video here</strong> or <span class="linkish">choose a video</span></span>
+              <span class="drop-over" aria-hidden="true">Let go. I've got it.</span>
+            </span>
+            <span class="drop-sub">Go from 4K to 1080p, or keep the resolution and change the quality. Your original stays untouched.</span>
+            <input id="video-input" type="file" accept="video/*" class="sr-only" />
+          </label>
+          <div id="video-file" hidden>
+            <video id="video-preview" aria-label="Original video" controls playsinline preload="metadata"></video>
+            <p class="file-name" id="video-name" dir="auto"></p>
+            <p class="file-meta" id="video-meta"></p>
+          </div>
+          <p class="notice bad" id="video-file-error" role="alert" hidden></p>
+        </div>
+
+        <div class="panel step-panel" id="video-output">
+          <div class="panel-head">
+            <div>
+              <span class="panel-kicker"><span class="num">02</span> OUTPUT</span>
+              <h2 id="video-size" aria-live="polite">Choose your settings</h2>
+            </div>
+          </div>
+          <fieldset id="video-options" aria-label="Video settings" disabled>
+            <fieldset>
+              <legend>Resolution</legend>
+              <div class="video-choices" id="video-resolution"></div>
+              <p class="video-hint">Keeps the shape of your video. Larger resolutions are disabled.</p>
+            </fieldset>
+            <fieldset>
+              <legend>Quality</legend>
+              <div class="video-choices" id="video-quality"></div>
+            </fieldset>
+            <div class="video-row">
+              <label for="video-format">Format</label>
+              <select id="video-format" class="kind-select"></select>
+              <label class="opt check"><input type="checkbox" id="video-audio" checked /><span>Keep sound</span></label>
+            </div>
+          </fieldset>
+          <p class="video-hint" id="video-limit"></p>
+          <p class="notice bad" id="video-error" role="alert" hidden></p>
+          <div class="actions">
+            <button type="button" class="go-btn" id="video-start" aria-describedby="video-limit" disabled>
+              <svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg>
+              Export video
+              <svg class="ico go-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+            </button>
+            <div class="video-row" id="video-progress" hidden>
+              <progress id="video-meter" value="0" max="1" aria-label="Export progress"></progress>
+              <span class="mono" id="video-percent" aria-hidden="true">0%</span>
+              <button type="button" class="ghost-btn" id="video-stop">Stop</button>
+            </div>
+          </div>
+          <p class="status" id="video-status" role="status"></p>
+          <div class="video-row" id="video-result" hidden>
+            <div>
+              <p class="result-name" id="video-result-name" dir="auto"></p>
+              <p class="result-meta" id="video-result-meta"></p>
+            </div>
+            <a class="action-btn" id="video-download" download>
+              <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download
+            </a>
+          </div>
+        </div>
+      </section>
+
       <div class="page-head">
         <p class="eyebrow">CONVERTER <span class="slash" aria-hidden="true">/</span> ON THIS DEVICE</p>
         <h1>Drop it. Swap <span>it</span>.</h1>
-        <p class="lede">Pictures, spreadsheets, text and War Thunder replays, turned into something else right here in your browser. Zips and RARs open here too, and any files can go into a zip. No uploads, no accounts, no hanging about.</p>
+        <p class="lede">Browse ZIPs and RARs, resize videos or convert pictures, data, text and War Thunder replays. It all happens on your device.</p>
+        <div class="quick-tools">
+          <button type="button" class="action-btn" id="open-archive"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Open ZIP or RAR</button>
+          <button type="button" class="ghost-btn" id="new-zip"><svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>ZIP files</button>
+          <button type="button" class="ghost-btn" id="zip-folder" hidden><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>ZIP a folder</button>
+          <a href="#video" class="ghost-btn"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg>Video quality</a>
+          <input id="archive-input" type="file" accept=".zip,.rar" hidden />
+          <input id="zip-input" type="file" multiple hidden />
+          <input id="folder-input" type="file" webkitdirectory multiple hidden />
+        </div>
       </div>
 
       <ul class="stat-grid" aria-label="At a glance">
@@ -106,7 +199,7 @@
         <li class="stat-card">
           <p class="stat-top">PER FILE <svg class="ico" aria-hidden="true"><use href="#i-scale"/></svg></p>
           <p class="stat-value mono" id="stat-max"></p>
-          <p class="stat-sub">Bring as many files as you like</p>
+          <p class="stat-sub">Video uses a separate limit</p>
         </li>
       </ul>
 
@@ -133,7 +226,7 @@
                 <span class="drop-idle"><strong>Drop files here</strong> or <span class="linkish">choose files</span></span>
                 <span class="drop-over" aria-hidden="true">Let go. I've got it.</span>
               </span>
-              <span class="drop-sub">Drop a zip or RAR to see inside it. Paste works too: a picture, a file or some text (Ctrl+V). Up to <span id="drop-max">100 MB</span> each.</span>
+              <span class="drop-sub">Drop a ZIP or RAR to browse it, or one video to change its quality. Paste files or text with Ctrl+V. Up to <span id="drop-max">100 MB</span> each, except video.</span>
               <span class="drop-formats" id="drop-formats" aria-hidden="true"></span>
               <input id="file-input" type="file" multiple class="sr-only" />
             </label>
@@ -179,7 +272,10 @@
                 <p id="archive-meta" class="archive-meta"></p>
               </div>
               <div class="head-actions">
-                <button type="button" id="archive-download" class="action-btn" disabled>
+                <button type="button" id="archive-extract" class="action-btn" hidden disabled>
+                  <svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Extract to folder…
+                </button>
+                <button type="button" id="archive-download" class="ghost-btn" disabled>
                   <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
                   <span id="archive-download-label">Download selected</span>
                 </button>
@@ -193,8 +289,21 @@
             </div>
             <p id="archive-status" class="status" role="status" aria-live="polite"></p>
             <ul id="archive-notes" class="result-notes archive-notes" aria-label="Notes about this archive"></ul>
+            <div id="archive-tools" hidden>
+              <div class="archive-filter">
+                <label class="sr-only" for="archive-search">Search files and paths in this folder and its subfolders</label>
+                <input type="search" id="archive-search" placeholder="Search files and paths" autocomplete="off" spellcheck="false" aria-controls="archive-list" />
+                <button type="button" class="ghost-btn" id="archive-reset" hidden>Show all files</button>
+                <button type="button" class="ghost-btn" id="archive-only" hidden>Select only visible files</button>
+              </div>
+              <nav id="archive-folders" aria-label="Archive folders" hidden>
+                <div id="archive-path"></div>
+                <div id="archive-children"></div>
+              </nav>
+              <p id="archive-showing" role="status" aria-atomic="true"></p>
+            </div>
             <div class="archive-bar" id="archive-bar-row">
-              <label class="opt check archive-all"><input type="checkbox" id="archive-all" /><span>Select all</span></label>
+              <label class="opt check archive-all"><input type="checkbox" id="archive-all" /><span>Select entire archive</span></label>
               <span id="archive-count" class="archive-count"></span>
             </div>
             <ul id="archive-list" class="archive-list" aria-label="Files in the archive"></ul>

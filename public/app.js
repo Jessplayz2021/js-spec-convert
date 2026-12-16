@@ -14,6 +14,9 @@ import { KINDS, GROUPS, MAX_FILE_BYTES, convert, detectKind, formatBytes, makeIn
 import { CONVERTERS, convertersFor, readableKinds, converterById } from './convert/index.js';
 import { ROW_STATE, archiveJob, archiveRows, archiveSummary, downloadLabel, isArchiveKind, listingNotes, mergeNotes, pickAll, plainMessage, selectionInfo, zipNameFor } from './archive-view.js';
 
+import { initVideo } from './video-view.js';
+import { createArchiveTools } from './archive-tools.js';
+
 const OPTIONS_KEY = 'convert.options.v1';
 const LAST_TARGET_KEY = 'convert.lastTarget.v1';
 const HEAD_BYTES = 65536;
@@ -190,9 +193,51 @@ function main() {
   // Image converters draw through this (public/convert/image-env.js), loaded the first time it's needed.
   let imageEnv = null;
 
+  const archiveTools = createArchiveTools($, renderArchiveBar);
+  const video = initVideo();
+  function renderNavigation() {
+    const active = !$('video-panel').hidden;
+    const archive = !active && !!state.archive;
+    document.body.classList.toggle('archive-mode', archive);
+    document.querySelector('.breadcrumb strong').textContent = active ? 'VIDEO QUALITY' : archive ? 'ARCHIVES' : 'CONVERT A FILE';
+    $('nav-archive').classList.toggle('active', archive);
+    for (const link of document.querySelectorAll('.nav a')) {
+      link.classList.toggle('active', !archive && link.hash === (location.hash || '#machine'));
+    }
+  }
+
+  function showTool() {
+    const active = location.hash === '#video';
+    const wasVideo = !$('video-panel').hidden;
+    if (wasVideo && !active && video.busy) {
+      history.replaceState(null, '', '#video');
+      $('video-status').textContent = 'Stop the export or wait for it to finish before leaving this view.';
+      return;
+    }
+    document.body.classList.toggle('video-mode', active);
+    $('video-panel').hidden = !active;
+    if (!active) $('video-preview').pause();
+    renderNavigation();
+    if (active) {
+      window.scrollTo(0, 0);
+      $('video-heading').focus({ preventScroll: true });
+    } else if (wasVideo) {
+      (document.getElementById(location.hash.slice(1)) ?? $('main')).scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', showTool);
+
   // ----- files -----
 
   async function addFiles(list) {
+    // Videos stream from a local URL. Don't buffer them as ordinary converter inputs.
+    if (list.length === 1 && (list[0].type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi|ogv|mpeg|mpg)$/i.test(list[0].name))) {
+      location.hash = 'video';
+      video.open(list[0]);
+      return;
+    }
+    if (!list.length || video.busy) return;
+    if (!$('video-panel').hidden) location.hash = 'machine';
     const added = [];
     for (const file of list) {
       const entry = { id: state.nextId++, file, name: safeName(file.name || 'file'), size: file.size, kind: 'any', asKind: null, error: null };
@@ -372,6 +417,7 @@ function main() {
     const zip = $('make-zip');
     zip.hidden = files.length === 0;
     zip.disabled = state.busy;
+    $('new-zip').disabled = $('zip-folder').disabled = state.busy;
     $('make-zip-label').textContent = files.length === 1 ? 'Make a zip of this file' : `Make a zip of these ${files.length} files`;
     renderMachine();
     const details = $('options');
@@ -603,7 +649,9 @@ function main() {
       worker = false;
       for (const [id, entry] of jobs) {
         jobs.delete(id);
-        runHere(entry);
+        // Never replay writes after a worker failure.
+        if (entry.job.op === 'folder') entry.reject(new Error('Folder extraction stopped.'));
+        else runHere(entry);
       }
     });
   }
@@ -618,7 +666,12 @@ function main() {
       }
       const id = ++jobSeq;
       jobs.set(id, entry);
-      worker.postMessage({ id, job });
+      try {
+        worker.postMessage({ id, job });
+      } catch (error) {
+        jobs.delete(id);
+        reject(error);
+      }
     });
   }
 
@@ -634,8 +687,7 @@ function main() {
 
   // ----- making a zip of the files -----
 
-  async function zipFiles() {
-    const files = usable();
+  async function zipFiles(files = usable(), folder = false) {
     if (!files.length || state.busy) return;
     state.busy = true;
     renderOptions();
@@ -643,9 +695,10 @@ function main() {
     const status = $('status');
     status.textContent = `Zipping ${files.length === 1 ? '1 file' : `${files.length} files`}…`;
     const before = files.reduce((n, f) => n + f.size, 0);
+    $('results-panel').scrollIntoView({ block: 'nearest' });
     let result;
     try {
-      const out = await runJob({ op: 'pack', files: files.map((f) => ({ name: f.name, source: f.file, mtime: f.file.lastModified ? new Date(f.file.lastModified) : null })) });
+      const out = await runJob({ op: 'pack', folder, files: files.map((f) => ({ name: f.name, source: f.file, mtime: f.file.lastModified ? new Date(f.file.lastModified) : null })) });
       result = { name: out.name, mime: 'application/zip', bytes: out.bytes, size: out.bytes.length, notes: out.notes, before, source: out.name };
       status.textContent = `Zipped ${files.length === 1 ? '1 file' : `${files.length} files`} into ${out.name}.`;
     } catch (err) {
@@ -657,6 +710,7 @@ function main() {
     state.busy = false;
     renderResults();
     renderOptions();
+    $('results-panel').scrollIntoView({ block: 'nearest' });
   }
 
   // ----- the archive view: what's inside a zip or RAR, picked and downloaded -----
@@ -665,11 +719,12 @@ function main() {
     if (state.archive?.busy) stopJobs();
     const a = { id: f.id, name: f.name, file: f.file, kind: f.kind, format: null, rows: [], picked: new Set(), notes: [], error: null, status: '', busy: false, token: 0 };
     state.archive = a;
+    renderNavigation();
     $('archive-panel').hidden = false;
     $('archive-heading').textContent = f.name;
     $('archive-heading').title = f.name;
     renderArchiveList();
-    $('archive-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    window.scrollTo(0, 0);
     const listed = await archiveWork(a, { op: 'list', source: f.file }, 'Reading the list of files…');
     if (!listed) return;
     a.format = listed.format;
@@ -683,13 +738,16 @@ function main() {
   function closeArchive() {
     if (state.archive?.busy) stopJobs();
     state.archive = null;
+    renderNavigation();
     $('archive-panel').hidden = true;
     $('archive-list').replaceChildren();
+    archiveTools.open(null);
   }
 
   /** Runs a job for the open archive, showing its progress. -> the result, or null (refused, stopped or closed). */
   async function archiveWork(a, job, startText) {
     const token = ++a.token;
+    a.saving = job.op === 'folder';
     a.busy = true;
     a.error = null;
     a.status = '';
@@ -702,7 +760,8 @@ function main() {
       frame ||= requestAnimationFrame(() => {
         frame = 0;
         if (state.archive !== a || a.token !== token || !a.busy) return;
-        if (latest.zipping) showProgress(`Zipping ${latest.total.toLocaleString('en-GB')} files…`, null);
+        if (latest.saving) showProgress(`Saving ${latest.done} of ${latest.total} to ${latest.folder}…`, latest.done / Math.max(1, latest.total));
+        else if (latest.zipping) showProgress(`Zipping ${latest.total.toLocaleString('en-GB')} files…`, null);
         else showProgress(`Unpacking ${latest.done.toLocaleString('en-GB')} of ${latest.total.toLocaleString('en-GB')}: ${latest.name}`, latest.done / Math.max(1, latest.total));
       });
     };
@@ -711,7 +770,7 @@ function main() {
     try {
       return await pending;
     } catch (err) {
-      if (err !== STOPPED && state.archive === a && a.token === token) a.error = plainMessage(err);
+      if (err !== STOPPED && state.archive === a && a.token === token) a.error = plainMessage(err) + (a.saving ? ' Check the destination for any files already saved.' : '');
       return null;
     } finally {
       if (state.archive === a && a.token === token) {
@@ -738,6 +797,29 @@ function main() {
     a.status = result.count > 1
       ? `Saved ${result.count.toLocaleString('en-GB')} files as ${result.name} (${formatBytes(result.bytes.length)}).`
       : `Saved ${result.name} (${formatBytes(result.bytes.length)}).`;
+    renderArchive();
+  }
+
+  async function extractToFolder() {
+    const a = state.archive;
+    if (!a || a.busy || !a.picked.size) return;
+    const only = [...a.picked];
+    const token = a.token;
+    let destination;
+    try {
+      destination = await window.showDirectoryPicker({ mode: 'readwrite' });
+    } catch (error) {
+      if (error.name !== 'AbortError' && state.archive === a && a.token === token) {
+        a.error = 'Could not write to that folder. Choose another folder or use Download.';
+        renderArchive();
+      }
+      return;
+    }
+    if (state.archive !== a || a.token !== token || a.busy) return;
+    const result = await archiveWork(a, { op: 'folder', source: a.file, name: a.name, only, destination }, 'Unpacking…');
+    if (!result || state.archive !== a) return;
+    a.notes = mergeNotes(a.notes, result.notes);
+    a.status = `Extracted ${result.count} ${result.count === 1 ? 'file' : 'files'} to ${destination.name}/${result.name}.`;
     renderArchive();
   }
 
@@ -774,6 +856,7 @@ function main() {
       }
       list.append(node);
     }
+    archiveTools.open(a);
   }
 
   function renderArchiveBar() {
@@ -787,6 +870,9 @@ function main() {
     $('archive-count').textContent = info.text;
     $('archive-download').disabled = a.busy || info.none;
     $('archive-download-label').textContent = downloadLabel(info.count);
+    $('archive-extract').disabled = a.busy || info.none;
+    $('archive-extract').hidden = !a.rows.length || typeof window.showDirectoryPicker !== 'function';
+    archiveTools.sync(a);
   }
 
   function renderArchive() {
@@ -823,7 +909,7 @@ function main() {
     a.token++;
     a.busy = false;
     stopJobs();
-    a.status = 'Stopped. Nothing was saved.';
+    a.status = a.saving ? 'Stopped. Files already extracted remain in the destination.' : 'Stopped. Nothing was saved.';
     renderArchive();
   });
   $('archive-close').addEventListener('click', () => {
@@ -833,7 +919,32 @@ function main() {
     const at = state.files.findIndex((f) => f.id === id);
     ($('file-list').children[at]?.querySelector('.open') ?? $('file-input')).focus();
   });
-  $('make-zip').addEventListener('click', zipFiles);
+  $('make-zip').addEventListener('click', () => zipFiles());
+  $('archive-extract').addEventListener('click', extractToFolder);
+  for (const id of ['nav-archive', 'open-archive']) {
+    $(id).addEventListener('click', () => {
+      if (!video.busy) $('archive-input').click();
+    });
+  }
+  $('archive-input').addEventListener('change', (event) => {
+    addFiles([...event.target.files]);
+    event.target.value = '';
+  });
+
+  // Pack only the explicit selection. Folder picks can hold thousands of files, so skip
+  // per-file conversion previews and read their bytes in the archive worker.
+  $('zip-folder').hidden = !('webkitdirectory' in $('folder-input'));
+  for (const [button, input] of [['new-zip', 'zip-input'], ['zip-folder', 'folder-input']]) {
+    $(button).addEventListener('click', () => $(input).click());
+    $(input).addEventListener('change', (event) => {
+      const folder = input === 'folder-input';
+      const files = [...event.target.files].map((file) => ({
+        name: folder ? file.webkitRelativePath : file.name, file, size: file.size,
+      }));
+      event.target.value = '';
+      zipFiles(files, folder);
+    });
+  }
 
   // ----- wiring -----
 
@@ -856,11 +967,11 @@ function main() {
   window.addEventListener('dragenter', (e) => {
     if (![...(e.dataTransfer?.types ?? [])].includes('Files')) return;
     depth++;
-    drop.classList.add('over');
+    ($('video-panel').hidden ? drop : $('video-drop')).classList.add('over');
   });
   window.addEventListener('dragleave', () => {
     depth = Math.max(0, depth - 1);
-    if (!depth) drop.classList.remove('over');
+    if (!depth) for (const zone of [drop, $('video-drop')]) zone.classList.remove('over');
   });
   window.addEventListener('dragover', (e) => {
     if ([...(e.dataTransfer?.types ?? [])].includes('Files')) e.preventDefault();
@@ -870,6 +981,7 @@ function main() {
     e.preventDefault();
     depth = 0;
     drop.classList.remove('over');
+    $('video-drop').classList.remove('over');
     addFiles([...e.dataTransfer.files]);
   });
 
@@ -889,11 +1001,12 @@ function main() {
     }
   });
 
-  const choose = () => $('file-input').click();
+  const choose = () => $('video-panel').hidden ? $('file-input').click() : video.choose();
   $('top-choose').addEventListener('click', choose);
 
   renderStats();
   renderMap(choose);
+  showTool();
   renderMachine();
   fetch('/health', { headers: { accept: 'application/json' } })
     .then((r) => r.json())
@@ -904,7 +1017,7 @@ function main() {
       $('brand-version').textContent = `/ ${h.version}`;
     })
     .catch(() => {});
-  import('./pwa.js').then((m) => m.initPwa()).catch(() => {});
+  import('./pwa.js').then((m) => m.initPwa({ onArchive: (file) => addFiles([file]) })).catch(() => {});
 }
 
 // Only for naming a pasted picture: several kinds share application/octet-stream, so only image

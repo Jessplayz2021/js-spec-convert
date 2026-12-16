@@ -1,0 +1,30 @@
+JS SPEC // CONVERT
+Windows 10 and 11, 64-bit Intel or AMD
+
+Double-click JS-SPEC-Convert.exe. Keep it wherever you like. No setup,
+Node.js or administrator access is required. This build is unsigned.
+It opens a local Edge window or your default browser. Close the last
+window to stop Convert. Open the EXE again to start a fresh session.
+
+ARCHIVES
+Drop one ZIP or RAR onto the EXE in File Explorer, or choose Open ZIP
+or RAR inside Convert. To add a right-click shortcut, press Win+R,
+type shell:sendto and press Enter. Put a shortcut to the EXE there.
+Use Send to > JS-SPEC-Convert on one archive. On Windows 11, Send to
+may be under Show more options. Remove the shortcut to undo this.
+
+All readable files start selected. Search or open a folder, then click
+Select only visible files to narrow the selection. Extract to folder
+writes a new subfolder in the location you pick. Download works if the
+browser blocks folder access. Stopping may leave a partial folder.
+Use ZIP files or ZIP a folder to make a ZIP. Empty folders are omitted.
+RAR is read-only. Passwords and multi-part archives are unsupported.
+The limit for opening one archive or adding one file to a ZIP is 100 MB.
+
+VIDEO
+Drop one video into the app. Choose the resolution and quality, check
+Keep sound if needed, then click Export video. Keep the window visible.
+Download the result when ready. A one-minute video takes about one minute.
+Formats depend on your browser. Output is limited to 30 fps and 512 MB.
+
+Everything runs on this PC. Save results before closing the window.
