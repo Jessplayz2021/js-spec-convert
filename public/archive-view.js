@@ -6,12 +6,14 @@
 //   archiveJob({ op: 'list', source })                    -> { format, entries }
 //   archiveJob({ op: 'extract', source, name, only }, cb) -> { name, bytes, count, notes }
 //                                                            (one file as it is, several as a zip)
+//   archiveJob({ op: 'folder', source, name, only, destination }, cb) -> { name, count, notes }
+//                                                            (a new folder under the chosen handle)
 //   archiveJob({ op: 'pack', files: [{ name, source, mtime }] }) -> { name, bytes, count, notes }
 //
 // `source` is a File or Blob (read where the job runs, so the bytes never pass through the
 // page) or a Uint8Array. Every refusal is a ConvertError with a message for a person.
 
-import { ConvertError, KINDS, baseName, formatBytes, safeName } from './convert/core.js';
+import { ConvertError, KINDS, MAX_FILE_BYTES, baseName, formatBytes, safeName } from './convert/core.js';
 
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
@@ -129,17 +131,44 @@ export async function archiveJob(job, onProgress) {
     const { format, entries } = await listArchive(await bytesOf(job.source));
     return { format, entries };
   }
-  if (job?.op === 'extract') {
+  if (job?.op === 'extract' || job?.op === 'folder') {
     const { files, notes } = await extractArchive(await bytesOf(job.source), { only: job.only, onProgress });
     if (!files.length) throw new ConvertError('Nothing picked could be unpacked.');
+    if (job.op === 'folder') {
+      const { saveToFolder } = await import('./extract-folder.js');
+      const name = await saveToFolder(job.destination, job.name, files, onProgress);
+      return { name, count: files.length, notes };
+    }
     if (files.length === 1) return { name: safeName(files[0].name), bytes: files[0].bytes, count: 1, notes };
     onProgress?.({ zipping: true, total: files.length });
     const bytes = await makeArchive(files);
     return { name: unpackedZipName(job.name ?? 'archive', files.length), bytes, count: files.length, notes };
   }
   if (job?.op === 'pack') {
-    const files = [];
-    for (const f of job.files ?? []) files.push({ name: safeName(f.name), bytes: await bytesOf(f.source), mtime: f.mtime ?? undefined });
+    const { ARCHIVE_LIMITS, safeEntryPath } = await import('./convert/archive-safe.js');
+    const inputs = job.files ?? [];
+    // The folder chooser bypasses the converter's individual file checks.
+    if (inputs.length > ARCHIVE_LIMITS.maxEntries) throw new ConvertError('Select at most 10,000 files for one ZIP.');
+    let total = 0;
+    let folderName;
+    const files = inputs.map((f) => {
+      const size = f.source?.size ?? f.source?.byteLength ?? 0;
+      if (size > MAX_FILE_BYTES) throw new ConvertError(`${safeName(f.name)} exceeds the ${formatBytes(MAX_FILE_BYTES)} limit per file.`);
+      total += size;
+      let name = safeName(f.name);
+      if (job.folder) {
+        const path = safeEntryPath(f.name);
+        folderName ??= path.name.split('/')[0];
+        if (path.changed || path.dir || !path.name.startsWith(folderName + '/') ||
+            new TextEncoder().encode(path.name).length > ARCHIVE_LIMITS.maxNameBytes) {
+          throw new ConvertError('A folder path is too long or cannot be saved safely. Rename it and try again.');
+        }
+        name = path.name;
+      }
+      return { name, mtime: f.mtime ?? undefined };
+    });
+    if (total > ARCHIVE_LIMITS.maxTotal) throw new ConvertError('Select up to 1 GB of files for one ZIP.');
+    for (const [i, file] of files.entries()) file.bytes = await bytesOf(inputs[i].source);
     if (!files.length) throw new ConvertError('There were no files to zip.');
     const bytes = await makeArchive(files);
     const seen = new Set();
@@ -151,7 +180,7 @@ export async function archiveJob(job, onProgress) {
     }
     const notes = [`${plural(files.length, 'file')} packed into one zip, each compressed where that made it smaller.`];
     if (repeats) notes.push(`${plural(repeats, 'file')} had the same name as another, so ${repeats === 1 ? 'it gets' : 'they get'} " (2)" and so on in the zip.`);
-    return { name: zipNameFor(files.map((f) => f.name)), bytes, count: files.length, notes };
+    return { name: folderName ? safeName(folderName + '.zip') : zipNameFor(files.map((f) => f.name)), bytes, count: files.length, notes };
   }
   throw new Error(`unknown archive job ${job?.op}`);
 }

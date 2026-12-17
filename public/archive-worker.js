@@ -1,7 +1,7 @@
 // JS SPEC // CONVERT - runs the archive view's jobs (archive-view.js) off the page's thread, so
 // opening or unpacking a big archive never freezes the page. The page sends { id, job } (files
 // as File objects, read here); this answers { id, progress } after each file, then { id, result }
-// or { id, error, plain }. It reads only what it's sent and talks to nothing else.
+// or { id, error, plain }. A folder job writes only to a new subfolder of the supplied handle.
 
 import { archiveJob, plainMessage } from './archive-view.js';
 
@@ -15,6 +15,7 @@ self.addEventListener('message', async (event) => {
     self.postMessage({ id, result }, transferable(result.bytes));
   } catch (err) {
     if (err?.name !== 'ConvertError') console.error(err);
-    self.postMessage({ id, error: plainMessage(err, job?.op === 'pack' ? 'making the zip' : 'opening this archive'), plain: err?.name === 'ConvertError' });
+    const action = job?.op === 'pack' ? 'making the zip' : job?.op === 'folder' ? 'extracting to the folder' : 'opening this archive';
+    self.postMessage({ id, error: plainMessage(err, action), plain: err?.name === 'ConvertError' });
   }
 });

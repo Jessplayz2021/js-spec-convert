@@ -37,6 +37,12 @@ export const STATIC = Object.freeze(Object.fromEntries([
   ['/app.css', ['public/app.css', 'text/css; charset=utf-8']],
   js('app.js'),
   js('pwa.js'),
+  js('archive-tools.js'),
+  ['/archive-tools.css', ['public/archive-tools.css', 'text/css; charset=utf-8']],
+  js('extract-folder.js'),
+  js('video-view.js'),
+  ['/video.css', ['public/video.css', 'text/css; charset=utf-8']],
+  js('convert/video.js'),
   js('archive-view.js'),
   js('archive-worker.js'),
   js('sw.js'),
@@ -76,7 +82,7 @@ export const STATIC = Object.freeze(Object.fromEntries([
 // img-src blob: lets the page show previews of converted images and lets the SVG reader draw an
 // SVG from the file's bytes. Nothing is ever fetched from anywhere but this server.
 export const SECURITY_HEADERS = Object.freeze({
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Opener-Policy': 'same-origin',

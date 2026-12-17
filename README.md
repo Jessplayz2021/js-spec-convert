@@ -1,8 +1,10 @@
 # JS SPEC // CONVERT
 
-A file converter that runs in your browser: images, spreadsheets and data, text and documents, and War Thunder replays. It opens zips and RARs and makes zips too, like WinRAR. **Files never leave your device.** They're read, converted and saved by the page itself, and never sent anywhere, not even to the PC CONVERT runs on.
+A local file converter and archive manager for Windows and the web. Browse ZIPs and RARs, make ZIPs, resize video, and convert images, spreadsheets, text and War Thunder replays. **Files stay on your device.**
 
-- **Drop, choose or paste** files (a copied picture or some text works too), up to 100 MB each, as many as you like.
+- **Windows users** can start with the [portable EXE](#portable-windows-app). The [quick guide](desktop/Start-here.txt) covers Explorer shortcuts, archives and video.
+- **Video quality** lets you turn a 4K clip into a 1080p copy, for example. [See video settings](#video-quality).
+- **Drop, choose or paste** files (a copied picture or some text works too), up to 100 MB per file for the standard converter and archives. Video has its own limits.
 - **Pick what to convert to.** CONVERT works out what each file is from its first bytes and its name, and only offers what makes sense. If it guessed wrong (a CSV saved as `.txt`), pick the right kind under the file's name.
 - **Options** where they matter: size and quality for pictures, delimiters and headers for tables, indentation, line endings and so on. Your choices are remembered on this device.
 - **Download** each result, **Share** it (on a phone), or **Download all** as one `.zip`.
@@ -10,11 +12,19 @@ A file converter that runs in your browser: images, spreadsheets and data, text 
 - Every result says **what changed**, in plain words: "Resized from 4032x3024 to 1600x1200.", "1 cell started with = and is marked as text so Excel won't run it.", "Left out 1 link that wasn't safe."
 - **Works offline** once opened, and installs as an app on the PC or the iPhone's Home Screen.
 
-Plain Node and plain browser JavaScript: no `npm install`, no build step, no dependencies.
+The web app runs from source with Node.js alone. Only developers building the optional EXE need Go.
 
 JS SPEC // CONVERT is part of **JS Spec**, a family of small local apps by [Jessplayz2021](https://github.com/Jessplayz2021). It's [js-spec-idm#179](https://github.com/Jessplayz2021/js-spec-idm/issues/179), and its War Thunder replay reader is the shared parser for JS SPEC // TELEMETRY ([js-spec-idm#180](https://github.com/Jessplayz2021/js-spec-idm/issues/180)).
 
-## Run it
+## Portable Windows app
+
+On Windows 10 or 11 (Intel or AMD x64), double-click **JS-SPEC-Convert.exe**. It opens a dedicated Edge window with a fallback to your default browser. There is no installer, registry change or separate runtime to set up. Local builds are unsigned, so Windows may warn about an unknown publisher.
+
+- **Open from Explorer** by dropping one local ZIP or RAR on the EXE or using **Open with**. For a right-click shortcut, open `shell:sendto` with Win+R and put a shortcut to the EXE there. Removing that shortcut undoes the menu change.
+- **Close the last window** to stop the launcher after a short delay. Run the EXE each time. Bookmarking its temporary address won't work. Download results before closing. Browser preferences can reset between launches.
+- **Privacy**. Each launch binds a fresh port on `127.0.0.1`. The browser reads the embedded app and holds a local connection open for the lifetime of the window. No service worker or Tailscale settings are used. If you open an archive from Explorer, the launcher checks its type and size, then hands that file to the page over loopback with a one-time key. No HTTP request can supply a disk path. Files picked in the app stay in the browser.
+
+## Run the web app
 
 You need [Node.js](https://nodejs.org/) **22 or newer**. Double-click **`START-CONVERT.bat`**, or:
 
@@ -27,7 +37,13 @@ CONVERT keeps nothing, so the demo only differs in its port and its banner.
 
 ## What it converts
 
-58 conversions in three groups. The page's **What it can do** lists them all.
+The format map covers 58 conversions in three groups. Video and archives have dedicated controls.
+
+### Video quality
+
+Choose **Video quality**, or drop a single video into Convert. Choose **Original**, **4K (2160p)**, **1440p**, **1080p**, **720p**, **480p** or **360p**, then **Smaller file**, **Balanced** or **High**. The defaults are 1080p and Balanced when the source is large enough. The short edge sets the size for both landscape and portrait. Presets that would enlarge the picture are disabled.
+
+**Keep sound** is on by default. Export to MP4 or WebM, depending on which codecs the browser supports. Choose **Export video**, keep the window visible, then **Download** the new copy. The browser plays and records the clip in real time, up to 30 fps. Timing and frame rate can vary under load. The size shown is an estimate. Video input streams from your file without the normal 100 MB cap. Output is held in memory and limited to 512 MB. Extra audio tracks, subtitles, HDR and metadata may be lost. Use **Stop** to discard an export in progress.
 
 ### Images
 
@@ -88,7 +104,9 @@ From PNG, JPEG, WebP, GIF, BMP, ICO, SVG and AVIF to:
 
 Zips and RARs (RAR 5, and the older RAR 4) open right in the page, all on this device:
 
-- **Drop, choose or paste one** and it opens: the archive view lists every file with its folder and size, and how many are picked and how big they are together. Every file that can be unpacked starts picked; untick some, or use **Select all**.
+- **Drop, choose or paste one** and it opens: the archive view lists every file with its folder and size, and how many are picked and how big they are together. Every file that can be unpacked starts picked; untick some or use **Select entire archive**. Search and folder navigation preserve selections. **Select only visible files** limits extraction to the current results.
+- **Extract to folder** in Edge or Chrome writes selected files into a new, uniquely named subfolder in the directory you approve. Interrupted or blocked extraction can leave partial results there. Use Download if direct folder access is unavailable.
+- **ZIP files** packs just the files you choose. **ZIP a folder** preserves paths under the selected folder when your browser supports folder selection. Empty folders are omitted. Choose up to 10,000 files and 1 GB in total. A ZIP larger than 100 MB will exceed Convert's archive input limit.
 - **Download selected** gives one file as it is, or several as one zip that keeps their folders (so a RAR comes out as a zip). Each file also has its own download button. Big archives show their progress, and **Stop** stops them; the unpacking runs in a worker (`public/archive-worker.js`), so the page never freezes.
 - **Notes in plain words**: files locked with a password, links (shortcuts) and empty folders left out, names changed to be safe, a file with no checksum to check against.
 - **Refusals** say why: password-protected archives, archives in parts (`.part1.rar`, `.z01`), the kinds that can't be read yet, damaged files and zip bombs (see [How it's kept safe](#how-its-kept-safe)).
@@ -129,10 +147,12 @@ Because conversions happen in the phone's own browser, a photo converted on the 
 
 ## How it's kept safe
 
+These checks cover the Node web app. The [portable launcher](#portable-windows-app) uses its own loopback server and desktop session module.
+
 1. **Your files stay in the browser.** The server has no route that takes a file: anything but `GET` or `HEAD` gets 405 "CONVERT takes no uploads" without its body being read. The page's scripts make one request, to `/health`, for the version number; a test checks that no script uses `fetch` for anything else, `XMLHttpRequest`, `WebSocket`, `sendBeacon` or `EventSource`.
 2. **This PC, or your own login.** Every request needs `Host: 127.0.0.1:4194` or `localhost:4194` on a loopback connection with no proxy headers, or the tailnet name from `remote.json` through Tailscale Serve with an allowed `Tailscale-User-Login` (others get 403 "This app is private."); anything else gets 421. Request targets that aren't a plain `/path` get 421 too. These are the family's rules, in `lib/remote.mjs`, copied unchanged from QUOTES.
 3. **Only the page's own files are served**, from a fixed list (`STATIC` in `server.mjs`); a test checks it matches `public/` exactly.
-4. **A strict Content-Security-Policy** on every answer: `default-src 'self'`, no inline script or style, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'none'`, `object-src 'none'`. `img-src` also allows `blob:`, for previews of converted pictures and for drawing SVGs.
+4. **A strict Content-Security-Policy** on every answer: `default-src 'self'`, no inline script or style, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'none'`, `object-src 'none'`. `img-src` also allows `blob:`, for previews of converted pictures and for drawing SVGs. `media-src` permits local video blobs.
 5. **No `innerHTML`.** The page builds everything with `textContent`, so a file's name or contents (an archive's file names too) can never become markup; a test scans every page script for it.
 6. **Hostile files fail safely.** Excel reading caps the total unpacked size (200 MB) and the number of entries, checks every checksum, and refuses `..` paths; the archive engine (zip and RAR, `public/convert/archive.js`) checks what every archive claims before unpacking (1 GB in all, 10,000 entries, a size-to-claim ratio that catches bombs), never grows output past a claimed size, turns every name into a safe relative path, and refuses passwords and archives in parts with a plain message; XML refuses entity declarations; Markdown and HTML nesting is capped; the replay reader refuses impossible sizes, loops and repeated text past a budget without allocating them; tables and workbooks refuse sizes that would run a browser out of memory (over 20 million cells, or 100 million characters in one sheet). An independent review threw attack files at every reader; each fix has a regression test. The tests throw truncated, oversized and randomly damaged files at each of them.
 7. **127.0.0.1 only**, no shell, no child processes.
@@ -178,6 +198,23 @@ Add this to the hub's `apps.json`:
 | `CONVERT_DEMO=1` | | the same as `--demo` |
 
 ## Development
+
+### Build and test the optional Windows app
+
+Use Node.js 22+ and a supported Go toolchain (minimum Go 1.24). The first build downloads the icon compiler pinned in `desktop/go.mod`. The executable uses the Go standard library and embeds the same asset list, security headers and JS SPEC icon as the site. The build works on Windows and cross-compiles from Linux.
+
+```text
+npm run build:windows
+cd desktop
+go test ./...
+go vet ./...
+```
+
+The build generates the embedded assets used by the Go tests. Repeat it after editing web files. Find the GUI executable, SHA-256 checksum and licences in `dist/`. Distribute the notices with the EXE and include `desktop/Start-here.txt` for the quick guide. Generated files stay out of Git.
+
+For a Windows smoke test, launch the EXE from a path with spaces, open a ZIP and a RAR from Explorer, search and extract a subset into a temporary directory. ZIP a folder with two identically named files under different subfolders and check both paths. Export a short 4K clip to 1080p, then check picture and sound. Refresh the window, close it and verify that the process exits after eight seconds.
+
+### Web app and shared modules
 
 ```text
 npm test              # node:test: the server, the core, every converter, the page's helpers, the PWA

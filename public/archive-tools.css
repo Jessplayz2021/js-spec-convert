@@ -1,0 +1,44 @@
+.archive-filter, #archive-path, #archive-children {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.archive-filter { margin: 0 0 10px; }
+#archive-search {
+  min-width: 0;
+  flex: 1 1 220px;
+  background: var(--panel-deep);
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  font-size: 13px;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+#archive-search::placeholder { color: var(--muted); }
+#archive-search:focus-visible { border-color: var(--accent); }
+#archive-path { gap: 0; margin-bottom: 6px; font-size: 13px; font-weight: 620; }
+#archive-path button {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+#archive-path button:hover { text-decoration: underline; }
+#archive-path button::after { content: '/'; color: var(--faint); padding: 0 9px; }
+#archive-path span { overflow-wrap: anywhere; }
+#archive-children:not(:empty) {
+  max-height: 136px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0 -4px 8px;
+  padding: 4px;
+}
+#archive-children button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+#archive-children .ico { color: var(--accent); }
+#archive-showing:not(:empty) { margin-bottom: 10px; color: var(--accent-hi); font-size: 12px; }
+@media (max-width: 600px) {
+  #archive-search { font-size: 16px; min-height: 44px; flex-basis: 100%; }
+  #archive-path button { min-height: 44px; }
+}
