@@ -12,7 +12,7 @@
 
 import { KINDS, GROUPS, MAX_FILE_BYTES, convert, detectKind, formatBytes, makeInput, readOptions, decodeText, safeName, extensionOf, baseName, takesKind } from './convert/core.js';
 import { CONVERTERS, convertersFor, readableKinds, converterById } from './convert/index.js';
-import { ROW_STATE, archiveJob, archiveRows, archiveSummary, downloadLabel, isArchiveKind, listingNotes, mergeNotes, pickAll, plainMessage, selectionInfo, zipNameFor } from './archive-view.js';
+import { MAX_ARCHIVE_BYTES, ROW_STATE, archiveJob, archiveRows, archiveSummary, downloadLabel, isArchiveKind, listingNotes, mergeNotes, pickAll, plainMessage, selectionInfo, zipNameFor } from './archive-view.js';
 
 import { initVideo } from './video-view.js';
 import { createArchiveTools } from './archive-tools.js';
@@ -231,9 +231,9 @@ function main() {
 
   async function addFiles(list) {
     // Videos stream from a local URL. Don't buffer them as ordinary converter inputs.
-    if (list.length === 1 && (list[0].type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi|ogv|mpeg|mpg)$/i.test(list[0].name))) {
+    if (list.length && list.every((file) => file.type.startsWith('video/') || /\.(mp4|webm|mkv|mov|m4v|avi|ogv|mpeg|mpg)$/i.test(file.name))) {
       location.hash = 'video';
-      video.open(list[0]);
+      video.open(list);
       return;
     }
     if (!list.length || video.busy) return;
@@ -241,14 +241,13 @@ function main() {
     const added = [];
     for (const file of list) {
       const entry = { id: state.nextId++, file, name: safeName(file.name || 'file'), size: file.size, kind: 'any', asKind: null, error: null };
-      if (file.size > MAX_FILE_BYTES) entry.error = `Too big: ${formatBytes(file.size)}. The most is ${formatBytes(MAX_FILE_BYTES)}.`;
-      else {
-        try {
-          const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
-          entry.kind = detectKind(entry.name, head);
-        } catch {
-          entry.error = 'This file couldn\'t be read.';
-        }
+      try {
+        const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
+        entry.kind = detectKind(entry.name, head);
+        const limit = isArchiveKind(entry.kind) ? MAX_ARCHIVE_BYTES : MAX_FILE_BYTES;
+        if (file.size > limit) entry.error = `Too big: ${formatBytes(file.size)}. The most is ${formatBytes(limit)}.`;
+      } catch {
+        entry.error = 'This file couldn\'t be read.';
       }
       state.files.push(entry);
       added.push(entry);
@@ -275,7 +274,8 @@ function main() {
       node.querySelector('.file-name').title = f.name;
       node.querySelector('.file-meta').textContent = f.error ?? `${formatBytes(f.size)} · ${KINDS[f.kind].label}${f.asKind ? `, read as ${KINDS[f.asKind].label}` : ''}`;
       const select = node.querySelector('.kind-select');
-      if (f.error) select.closest('label').hidden = true;
+      if (f.error || f.size > MAX_FILE_BYTES) select.closest('label').hidden = true;
+      if (!f.error && f.size > MAX_FILE_BYTES) node.querySelector('.file-meta').textContent += ' · Archive tools only';
       const options = kinds.includes(f.kind) ? kinds : [f.kind, ...kinds];
       for (const k of options) select.append(el('option', { value: k, text: KINDS[k].label, selected: k === kind }));
       select.setAttribute('aria-label', `Read ${f.name} as`);
@@ -344,11 +344,11 @@ function main() {
 
   // ----- targets and options -----
 
-  const usable = () => state.files.filter((f) => !f.error);
+  const usable = () => state.files.filter((f) => !f.error && f.size <= MAX_FILE_BYTES);
 
   function renderTargets() {
     const files = usable();
-    $('target-panel').hidden = state.files.length === 0;
+    $('target-panel').hidden = files.length === 0;
     const kinds = [...new Set(files.map((f) => f.asKind ?? f.kind))];
     const list = commonConverters(kinds);
     const box = $('targets');

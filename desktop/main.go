@@ -43,7 +43,7 @@ type launchFile struct {
 }
 
 func openArchive(path string) (*launchFile, error) {
-	invalid := errors.New("Choose one local ZIP or RAR file up to 100 MB.")
+	invalid := errors.New("Choose one local ZIP or RAR file up to 512 MB.")
 	path, err := filepath.Abs(path)
 	if err != nil || !localPath(path) {
 		return nil, invalid
@@ -53,7 +53,7 @@ func openArchive(path string) (*launchFile, error) {
 		return nil, invalid
 	}
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 100<<20 {
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 512<<20 {
 		return nil, invalid
 	}
 	f, err := os.Open(path)

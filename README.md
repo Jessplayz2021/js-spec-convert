@@ -4,7 +4,7 @@ A local file converter and archive manager for Windows and the web. Browse ZIPs 
 
 - **Windows users** can start with the [portable EXE](#portable-windows-app). The [quick guide](desktop/Start-here.txt) covers Explorer shortcuts, archives and video.
 - **Video quality** lets you turn a 4K clip into a 1080p copy, for example. [See video settings](#video-quality).
-- **Drop, choose or paste** files (a copied picture or some text works too), up to 100 MB per file for the standard converter and archives. Video has its own limits.
+- **Drop, choose or paste** files (a copied picture or some text works too), up to 100 MB per standard input and 512 MB to open an archive. Video has its own limits.
 - **Pick what to convert to.** CONVERT works out what each file is from its first bytes and its name, and only offers what makes sense. If it guessed wrong (a CSV saved as `.txt`), pick the right kind under the file's name.
 - **Options** where they matter: size and quality for pictures, delimiters and headers for tables, indentation, line endings and so on. Your choices are remembered on this device.
 - **Download** each result, **Share** it (on a phone), or **Download all** as one `.zip`.
@@ -41,9 +41,13 @@ The format map covers 58 conversions in three groups. Video and archives have de
 
 ### Video quality
 
-Choose **Video quality**, or drop a single video into Convert. Choose **Original**, **4K (2160p)**, **1440p**, **1080p**, **720p**, **480p** or **360p**, then **Smaller file**, **Balanced** or **High**. The defaults are 1080p and Balanced when the source is large enough. The short edge sets the size for both landscape and portrait. Presets that would enlarge the picture are disabled.
+Choose **Video quality**, or drop up to 20 videos together into Convert. Choose **Original**, **4K (2160p)**, **1440p**, **1080p**, **720p**, **480p** or **360p**, then **Smaller file**, **Balanced** or **High**. The defaults are 1080p and Balanced when the source is large enough. The short edge sets the size for both landscape and portrait. For one clip, presets that would enlarge it are disabled. In a batch each source is capped at its original size.
 
-**Keep sound** is on by default. Export to MP4 or WebM, depending on which codecs the browser supports. Choose **Export video**, keep the window visible, then **Download** the new copy. The browser plays and records the clip in real time, up to 30 fps. Timing and frame rate can vary under load. The size shown is an estimate. Video input streams from your file without the normal 100 MB cap. Output is held in memory and limited to 512 MB. Extra audio tracks, subtitles, HDR and metadata may be lost. Use **Stop** to discard an export in progress.
+**Keep sound** is on by default. Export to MP4 or WebM, depending on which codecs the browser supports. Choose **Export video**, keep the window visible, then **Download** the new copy. The standard export plays and records each clip in real time, up to 30 fps. Timing and frame rate can vary under load. The size shown is an estimate. Video input streams from your file without the normal 100 MB cap. Output is held in memory and limited to 512 MB. Extra audio tracks, subtitles, HDR and metadata may be lost. Use **Stop** to discard an export in progress.
+
+**Batch** processes one clip at a time. The settings apply to every clip, and the preview and estimate refer to the first playable one. Each success has a numbered download. Failed files show an error and the next clip runs. The 512 MB output limit covers the whole batch. Stop keeps finished downloads. Save them before replacing the selection or exporting again.
+
+**Fast export** is optional on browsers with WebCodecs. Select WebM, turn off **Keep sound**, then choose **Fast export**. This plays the video at twice the normal speed and encodes silent VP8 using the original timeline, so the result still plays at normal speed. Actual speed and smoothness depend on the machine. It can drop frames, especially on large clips or under load. Use standard export for MP4, audio, unsupported fast codecs or smoother motion. Neither mode sends video to a server.
 
 ### Images
 
@@ -106,7 +110,7 @@ Zips and RARs (RAR 5, and the older RAR 4) open right in the page, all on this d
 
 - **Drop, choose or paste one** and it opens: the archive view lists every file with its folder and size, and how many are picked and how big they are together. Every file that can be unpacked starts picked; untick some or use **Select entire archive**. Search and folder navigation preserve selections. **Select only visible files** limits extraction to the current results.
 - **Extract to folder** in Edge or Chrome writes selected files into a new, uniquely named subfolder in the directory you approve. Interrupted or blocked extraction can leave partial results there. Use Download if direct folder access is unavailable.
-- **ZIP files** packs just the files you choose. **ZIP a folder** preserves paths under the selected folder when your browser supports folder selection. Empty folders are omitted. Choose up to 10,000 files and 1 GB in total. A ZIP larger than 100 MB will exceed Convert's archive input limit.
+- **ZIP files** packs just the files you choose. **ZIP a folder** preserves paths under the selected folder when your browser supports folder selection. Empty folders are omitted. Choose up to 10,000 files, 100 MB each and 1 GB in total. The browser and Windows launcher open ZIP and RAR inputs up to 512 MB. Larger archives created here require a separate reader. Archives above 100 MB are for browsing and extraction only. Their bytes stay out of ordinary conversions. The archive worker reads the input in memory, so larger archives require sufficient RAM. The limits on unpacked size, path checks and checksums are unchanged.
 - **Download selected** gives one file as it is, or several as one zip that keeps their folders (so a RAR comes out as a zip). Each file also has its own download button. Big archives show their progress, and **Stop** stops them; the unpacking runs in a worker (`public/archive-worker.js`), so the page never freezes.
 - **Notes in plain words**: files locked with a password, links (shortcuts) and empty folders left out, names changed to be safe, a file with no checksum to check against.
 - **Refusals** say why: password-protected archives, archives in parts (`.part1.rar`, `.z01`), the kinds that can't be read yet, damaged files and zip bombs (see [How it's kept safe](#how-its-kept-safe)).

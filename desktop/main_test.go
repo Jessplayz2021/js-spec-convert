@@ -160,3 +160,24 @@ func TestLifetime(t *testing.T) {
 		t.Fatal("launcher did not exit")
 	}
 }
+
+func TestLargeArchiveLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "large.zip")
+	if err := os.WriteFile(path, []byte("PK\x03\x04test"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, 101<<20); err != nil {
+		t.Fatal(err)
+	}
+	f, err := openArchive(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.file.Close()
+	if err := os.Truncate(path, (512<<20)+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openArchive(path); err == nil {
+		t.Fatal("accepted archive beyond 512 MB")
+	}
+}

@@ -28,6 +28,7 @@ const SHELL = [
   '/video-view.js',
   '/video.css',
   '/convert/video.js',
+  '/convert/fast-webm.js',
   '/archive-view.js',
   '/archive-worker.js',
   '/convert/core.js',
