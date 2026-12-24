@@ -15,6 +15,19 @@
 
 import { ConvertError, KINDS, MAX_FILE_BYTES, baseName, formatBytes, safeName } from './convert/core.js';
 
+// Larger inputs are for listing and extraction only. Files for ordinary conversion
+// or for packing still use MAX_FILE_BYTES, and archive expansion has its own limits.
+export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
+
+async function archiveBytes(source) {
+  const limit = MAX_ARCHIVE_BYTES;
+  const reason = () => new ConvertError(`Open an archive up to ${formatBytes(limit)}.`);
+  if ((source?.size ?? source?.byteLength) > limit) throw reason();
+  const data = await bytesOf(source);
+  if (data.byteLength > limit) throw reason();
+  return data;
+}
+
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
 /** True for the kinds the page opens as archives. */
@@ -128,11 +141,11 @@ async function bytesOf(source) {
 export async function archiveJob(job, onProgress) {
   const { listArchive, extractArchive, makeArchive } = await import('./convert/archive.js');
   if (job?.op === 'list') {
-    const { format, entries } = await listArchive(await bytesOf(job.source));
+    const { format, entries } = await listArchive(await archiveBytes(job.source));
     return { format, entries };
   }
   if (job?.op === 'extract' || job?.op === 'folder') {
-    const { files, notes } = await extractArchive(await bytesOf(job.source), { only: job.only, onProgress });
+    const { files, notes } = await extractArchive(await archiveBytes(job.source), { only: job.only, onProgress });
     if (!files.length) throw new ConvertError('Nothing picked could be unpacked.');
     if (job.op === 'folder') {
       const { saveToFolder } = await import('./extract-folder.js');

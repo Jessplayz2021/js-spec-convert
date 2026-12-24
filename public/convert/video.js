@@ -1,5 +1,6 @@
 // JS SPEC // CONVERT - decode a local File through a blob URL, scale each frame on a
-// canvas and record the result in real time. Large inputs stay outside the JS heap.
+// canvas and encode locally. Large inputs stay outside the JS heap.
+import { canAccelerate, fastEncoder } from './fast-webm.js';
 import { baseName, ConvertError, safeName } from './core.js';
 
 export const RESOLUTIONS = Object.freeze(['original', '2160', '1440', '1080', '720', '480', '360']);
@@ -48,11 +49,17 @@ const encodeError = () => new ConvertError('This browser could not save the vide
 
 /** onProgress receives a fraction from 0 to 1. Stop with an AbortSignal. */
 export async function resizeVideo(file, {
-  resolution = '1080', quality = 'balanced', format = 'webm', audio = true, signal, onProgress,
+  resolution = '1080', quality = 'balanced', format = 'webm', audio = true, fast = false, signal, onProgress, maxBytes = MAX_VIDEO_BYTES,
 } = {}, env = globalThis) {
   if (signal?.aborted) throw cancelled();
   if (!(file instanceof Blob) || !file.size) throw new ConvertError('Choose a video file.');
   if (!videoFormats(env).includes(format)) throw new ConvertError('Choose an available recording format in a recent browser.');
+  if (fast && (format !== 'webm' || audio || !canAccelerate(env))) {
+    throw new ConvertError('Fast export requires silent WebM and a browser with WebCodecs.');
+  }
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 || maxBytes > MAX_VIDEO_BYTES) {
+    throw new ConvertError('The export limit has been reached.');
+  }
   const { document, MediaRecorder, URL } = env;
   const video = document.createElement('video');
   video.muted = true;
@@ -62,7 +69,7 @@ export async function resizeVideo(file, {
   const chunks = [];
   let bytes = 0;
   let hasAudio = false;
-  let stream, source, recorder, frame, timer;
+  let stream, source, recorder, frame, timer, accelerated, fastBlob;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   try {
@@ -101,6 +108,27 @@ export async function resizeVideo(file, {
               reject(encodeError());
             }
           }
+          if (fast) {
+            accelerated = fastEncoder({ env, video, canvas, context, bitrate: videoBitsPerSecond, limit: maxBytes, reject });
+            accelerated.configure();
+            function advance(_, metadata) {
+              try {
+                accelerated.draw(metadata.mediaTime);
+                frame = video.requestVideoFrameCallback(advance);
+              } catch (error) {
+                reject(error);
+              }
+            }
+            accelerated.draw(0);
+            frame = video.requestVideoFrameCallback(advance);
+            video.onended = () => {
+              video.cancelVideoFrameCallback(frame);
+              frame = undefined;
+              accelerated.finish().then((data) => { fastBlob = data; resolve(); }, reject);
+            };
+            video.play().catch(() => reject(encodeError()));
+            return;
+          }
           stream = canvas.captureStream(30);
           if (audio) {
             const capture = video.captureStream || video.mozCaptureStream;
@@ -116,8 +144,8 @@ export async function resizeVideo(file, {
           recorder.onerror = () => reject(encodeError());
           recorder.ondataavailable = ({ data }) => {
             bytes += data.size;
-            if (bytes > MAX_VIDEO_BYTES) {
-              reject(new ConvertError('The output exceeded 512 MB. Try a lower quality or resolution.'));
+            if (bytes > maxBytes) {
+              reject(new ConvertError('The output exceeded the available space. Try a smaller batch, lower quality or resolution.'));
             } else if (data.size) {
               chunks.push(data);
             }
@@ -151,7 +179,7 @@ export async function resizeVideo(file, {
       video.src = url;
     });
     const mime = `video/${format}`;
-    const blob = new Blob(chunks, { type: mime });
+    const blob = fastBlob ?? new Blob(chunks, { type: mime });
     // Leave room for the suffix even when the input already reaches safeName's length limit.
     const suffix = `-${Math.min(canvas.width, canvas.height)}p.${format}`;
     const name = safeName(baseName(file.name).slice(0, 120 - suffix.length) + suffix);
@@ -167,6 +195,7 @@ export async function resizeVideo(file, {
     clearTimeout(timer);
     video.onloadeddata = video.onplaying = video.onerror = video.ontimeupdate = video.onended = null;
     if (frame !== undefined) video.cancelVideoFrameCallback(frame);
+    accelerated?.close();
     if (recorder) {
       recorder.onerror = recorder.ondataavailable = recorder.onstop = null;
       if (recorder.state !== 'inactive') recorder.stop();

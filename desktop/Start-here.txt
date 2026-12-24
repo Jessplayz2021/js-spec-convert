@@ -19,12 +19,16 @@ writes a new subfolder in the location you pick. Download works if the
 browser blocks folder access. Stopping may leave a partial folder.
 Use ZIP files or ZIP a folder to make a ZIP. Empty folders are omitted.
 RAR is read-only. Passwords and multi-part archives are unsupported.
-The limit for opening one archive or adding one file to a ZIP is 100 MB.
+Open ZIP or RAR files up to 512 MB. Add files up to 100 MB each to a ZIP.
+A ZIP above 512 MB needs another reader.
 
 VIDEO
-Drop one video into the app. Choose the resolution and quality, check
+Drop up to 20 videos together. Choose resolution and quality, check
 Keep sound if needed, then click Export video. Keep the window visible.
 Download the result when ready. A one-minute video takes about one minute.
-Formats depend on your browser. Output is limited to 30 fps and 512 MB.
+Stop keeps earlier downloads. Save results before starting another export.
+Output is limited to 30 fps and 512 MB across the batch.
+For faster silent WebM in supported browsers, choose WebM, turn off
+Keep sound and enable Fast export. This can skip frames on busy PCs.
 
 Everything runs on this PC. Save results before closing the window.

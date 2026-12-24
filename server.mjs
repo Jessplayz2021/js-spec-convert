@@ -43,6 +43,7 @@ export const STATIC = Object.freeze(Object.fromEntries([
   js('video-view.js'),
   ['/video.css', ['public/video.css', 'text/css; charset=utf-8']],
   js('convert/video.js'),
+  js('convert/fast-webm.js'),
   js('archive-view.js'),
   js('archive-worker.js'),
   js('sw.js'),

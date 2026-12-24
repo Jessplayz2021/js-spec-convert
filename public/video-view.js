@@ -1,4 +1,5 @@
 // JS SPEC // CONVERT - preview and export a local video without reading the whole File into memory.
+import { canAccelerate } from './convert/fast-webm.js';
 import { ConvertError, formatBytes } from './convert/core.js';
 import {
   AUDIO_BITRATE, MAX_VIDEO_BYTES, QUALITY, RESOLUTIONS, resizeVideo, videoBitrate, videoDimensions, videoFormats,
@@ -54,6 +55,39 @@ function choices(group, values, labelFor, initial) {
   });
 }
 
+export const MAX_BATCH = 20;
+
+// Process sequentially so only one decoder and one encoder run at a time.
+// Progress and successful downloads survive bad inputs or a cancelled tail.
+export async function exportBatch(files, options, { signal, onRow, onProgress } = {}, encode = resizeVideo) {
+  if (!files.length || files.length > MAX_BATCH) throw new ConvertError(`Choose 1–${MAX_BATCH} videos.`);
+  let remaining = MAX_VIDEO_BYTES;
+  let completed = 0;
+  for (const [index, file] of files.entries()) {
+    if (signal?.aborted) break;
+    onRow?.(index, 'Exporting');
+    try {
+      if (!remaining) throw new ConvertError('Export limit reached. Try a smaller batch.');
+      const result = await encode(file, {
+        ...options, maxBytes: remaining, signal,
+        onProgress: (fraction) => onProgress?.((index + fraction) / files.length, index),
+      });
+      if (signal?.aborted) break;
+      if (result.blob.size > remaining) throw new ConvertError('Export limit reached. Try a smaller batch.');
+      remaining -= result.blob.size;
+      // Stable unique names even for identically named clips in different folders.
+      const name = String(index + 1).padStart(2, '0') + '-' + result.name;
+      onRow?.(index, 'Ready', { ...result, name });
+      completed++;
+    } catch (error) {
+      if (signal?.aborted || error.name === 'AbortError') break;
+      onRow?.(index, error instanceof ConvertError ? error.message : 'Could not export this video.');
+    }
+    onProgress?.((index + 1) / files.length, index);
+  }
+  return completed;
+}
+
 /** The app also routes its main file chooser and window-wide drops here. */
 export function initVideo() {
   const $ = (id) => document.getElementById('video-' + id);
@@ -66,6 +100,10 @@ export function initVideo() {
   const quality = choices($('quality'), QUALITY, (q) => qualityLabel[q], 'balanced');
   for (const format of formats) $('format').add(new Option(formatLabel[format], format));
 
+  let sources = [];
+  let previewIndex = 0;
+  const outputURLs = [];
+  const rows = [];
   let source = null;
   let sourceURL = null;
   let resultURL = null;
@@ -83,12 +121,21 @@ export function initVideo() {
       quality: quality.find((q) => q.checked).value,
       format: $('format').value,
       audio: $('audio').checked,
+      fast: $('fast').checked,
     };
   }
 
   function updateSize() {
+    $('fast-mode').hidden = !canAccelerate(globalThis);
+    $('fast').disabled = $('fast-mode').hidden || $('audio').checked || $('format').value !== 'webm';
+    if ($('fast').disabled) $('fast').checked = false;
     const opts = settings();
-    const size = sizes.get(opts.resolution);
+    const batch = sources.length > 1;
+    $('sizing').textContent = batch
+      ? 'One preset for all clips. Smaller videos keep their original size. The estimate is for the preview only.'
+      : 'Keeps the shape of your video. Larger resolutions are disabled.';
+    $('action').textContent = batch ? `Export ${sources.length} videos` : 'Export video';
+    const size = sizes.get(opts.resolution) ?? (batch ? sizes.get('original') : null);
     const bytes = size && estimatedBytes(size, preview.duration, opts.quality, opts.audio);
     $('size').textContent = size
       ? sizeLabel(size) + (bytes ? ' · about ' + formatBytes(bytes) : '')
@@ -97,7 +144,7 @@ export function initVideo() {
     $('limit').classList.toggle('warning', over);
     $('limit').textContent = over
       ? `This may exceed the ${formatBytes(MAX_VIDEO_BYTES)} export limit. Try a smaller size or lower quality.`
-      : `Exports in real time, up to 30 fps and ${formatBytes(MAX_VIDEO_BYTES)}. Keep this window visible.`;
+      : `${opts.fast ? 'Fast mode' : 'Real time'} · up to 30 fps · ${formatBytes(MAX_VIDEO_BYTES)} ${batch ? 'for the whole batch' : 'per export'}. Keep this window visible.`;
   }
 
   function render() {
@@ -114,7 +161,27 @@ export function initVideo() {
     updateSize();
   }
 
+  function rowStatus(index, status, result) {
+    const row = rows[index];
+    row.state.textContent = status;
+    if (result) {
+      const url = URL.createObjectURL(result.blob);
+      outputURLs.push(url);
+      row.link.href = url;
+      row.link.download = result.name;
+      row.link.hidden = false;
+      row.state.textContent = `${sizeLabel(result)} · ${formatBytes(result.blob.size)} · ${result.hasAudio ? 'With sound' : 'No sound'}`;
+    }
+  }
+
   function clearResult() {
+    for (const url of outputURLs) URL.revokeObjectURL(url);
+    outputURLs.length = 0;
+    for (const row of rows) {
+      row.state.textContent = 'Waiting';
+      row.link.hidden = true;
+      row.link.removeAttribute('href');
+    }
     if (resultURL) URL.revokeObjectURL(resultURL);
     resultURL = null;
     $('download').removeAttribute('href');
@@ -126,6 +193,11 @@ export function initVideo() {
   function clear() {
     if (job) return;
     source = null;
+    sources = [];
+    previewIndex = 0;
+    rows.length = 0;
+    $('batch').replaceChildren();
+    $('batch').hidden = true;
     sizes.clear();
     preview.pause();
     preview.removeAttribute('src');
@@ -137,18 +209,43 @@ export function initVideo() {
     render();
   }
 
-  function open(file) {
-    if (!file) return;
+  function open(files) {
+    if (!files.length) return;
     if (job) {
       $('status').textContent = 'Stop the current export before choosing another video.';
       return;
     }
-    clear();
-    if (!file.size) {
-      message('file-error', 'That file is empty. Choose another video.');
+    if (files.length > MAX_BATCH) {
+      message('file-error', `Choose up to ${MAX_BATCH} videos at a time.`);
       return;
     }
+    clear();
+    sources = [...files];
+    if (sources.length > 1) {
+      for (const file of sources) {
+        const li = document.createElement('li');
+        const title = document.createElement('strong');
+        title.textContent = file.name;
+        const state = document.createElement('span');
+        state.textContent = 'Waiting';
+        const link = document.createElement('a');
+        link.textContent = 'Download';
+        link.className = 'action-btn';
+        link.setAttribute('aria-label', 'Download converted ' + file.name);
+        link.hidden = true;
+        rows.push({ state, link });
+        li.append(title, state, link);
+        $('batch').append(li);
+      }
+      $('batch').hidden = false;
+    }
+    showPreview();
+  }
+
+  function showPreview() {
+    const file = sources[previewIndex];
     source = file;
+    if (sourceURL) URL.revokeObjectURL(sourceURL);
     $('name').textContent = $('name').title = file.name;
     $('meta').textContent = `${formatBytes(file.size)} · Reading video…`;
     sourceURL = URL.createObjectURL(file);
@@ -158,6 +255,11 @@ export function initVideo() {
 
   function invalidSource() {
     if (!source || job) return;
+    if (previewIndex + 1 < sources.length) {
+      rowStatus(previewIndex++, 'No preview available');
+      showPreview();
+      return;
+    }
     clear();
     message('file-error', 'Could not read a video track. Try a video this browser can play, such as an MP4 or WebM.');
   }
@@ -171,16 +273,16 @@ export function initVideo() {
     sizes = videoSizes(width, height);
     if (!sizes.size) return invalidSource();
     $('meta').textContent = `${width} × ${height} · ${videoTime(duration)} · ${formatBytes(source.size)}`;
-    const initial = sizes.has('1080') ? '1080' : sizes.keys().next().value;
+    const initial = sizes.has('1080') || sources.length > 1 ? '1080' : sizes.keys().next().value;
     for (const input of resolution) {
-      input.disabled = !sizes.has(input.value);
+      input.disabled = sources.length === 1 && !sizes.has(input.value);
       input.checked = input.value === initial;
     }
     render();
   });
 
   function progress(fraction) {
-    if (fraction === 0 && !Number.isFinite(preview.duration)) {
+    if (sources.length === 1 && fraction === 0 && !Number.isFinite(preview.duration)) {
       $('meter').removeAttribute('value');
       $('percent').textContent = '';
       return;
@@ -200,6 +302,21 @@ export function initVideo() {
     render();
     $('stop').focus();
     try {
+      if (sources.length > 1) {
+        const completed = await exportBatch(sources, settings(), {
+          signal: job.signal, onRow: rowStatus, onProgress(fraction, index) {
+            progress(fraction);
+            $('status').textContent = `Exporting ${index + 1} of ${sources.length} · ${sources[index].name}`;
+          },
+        });
+        if (job.signal.aborted) {
+          for (const row of rows) {
+            if (['Waiting', 'Exporting'].includes(row.state.textContent)) row.state.textContent = 'Stopped';
+          }
+        }
+        $('status').textContent = `${job.signal.aborted ? 'Stopped. ' : ''}${completed} of ${sources.length} ready. See the queue for each file.`;
+        return;
+      }
       const result = await resizeVideo(source, { ...settings(), signal: job.signal, onProgress: progress });
       resultURL = URL.createObjectURL(result.blob);
       $('download').href = resultURL;
@@ -227,7 +344,7 @@ export function initVideo() {
 
   const choose = () => $('input').click();
   $('input').addEventListener('change', (event) => {
-    open(event.target.files[0]);
+    open(event.target.files);
     event.target.value = '';
   });
   $('change').addEventListener('click', choose);
@@ -237,7 +354,7 @@ export function initVideo() {
   });
   $('options').addEventListener('change', () => {
     updateSize();
-    if (resultURL) $('status').textContent = 'Settings changed. Download your previous export below or export again.';
+    if (resultURL || outputURLs.length) $('status').textContent = 'Settings changed. Download your previous results or export again.';
   });
   $('start').addEventListener('click', start);
   $('stop').addEventListener('click', () => {

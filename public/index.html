@@ -94,24 +94,25 @@
               <h2 id="video-heading" tabindex="-1">Video quality</h2>
             </div>
             <div id="video-file-actions" class="head-actions" hidden>
-              <button type="button" class="ghost-btn" id="video-change">Change video</button>
+              <button type="button" class="ghost-btn" id="video-change">Change files</button>
               <button type="button" class="ghost-btn" id="video-clear">Clear</button>
             </div>
           </div>
           <label id="video-drop" class="drop" for="video-input">
             <span class="drop-mark"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg></span>
             <span class="drop-main">
-              <span class="drop-idle"><strong>Drop a video here</strong> or <span class="linkish">choose a video</span></span>
+              <span class="drop-idle"><strong>Drop videos here</strong> or <span class="linkish">choose videos</span></span>
               <span class="drop-over" aria-hidden="true">Let go. I've got it.</span>
             </span>
-            <span class="drop-sub">Go from 4K to 1080p, or keep the resolution and change the quality. Your original stays untouched.</span>
-            <input id="video-input" type="file" accept="video/*" class="sr-only" />
+            <span class="drop-sub">Export up to 20 videos in a batch. Choose the resolution and quality once. Your originals stay untouched.</span>
+            <input id="video-input" type="file" accept="video/*" multiple class="sr-only" />
           </label>
           <div id="video-file" hidden>
             <video id="video-preview" aria-label="Original video" controls playsinline preload="metadata"></video>
             <p class="file-name" id="video-name" dir="auto"></p>
             <p class="file-meta" id="video-meta"></p>
           </div>
+          <ol id="video-batch" aria-label="Video queue" hidden></ol>
           <p class="notice bad" id="video-file-error" role="alert" hidden></p>
         </div>
 
@@ -126,7 +127,7 @@
             <fieldset>
               <legend>Resolution</legend>
               <div class="video-choices" id="video-resolution"></div>
-              <p class="video-hint">Keeps the shape of your video. Larger resolutions are disabled.</p>
+              <p class="video-hint" id="video-sizing">Keeps the shape of your video. Larger resolutions are disabled.</p>
             </fieldset>
             <fieldset>
               <legend>Quality</legend>
@@ -137,13 +138,17 @@
               <select id="video-format" class="kind-select"></select>
               <label class="opt check"><input type="checkbox" id="video-audio" checked /><span>Keep sound</span></label>
             </div>
+            <div id="video-fast-mode" hidden>
+              <label class="opt check"><input type="checkbox" id="video-fast" /><span>Fast export · silent WebM</span></label>
+              <p class="video-hint">Select WebM and turn off sound to enable. Targets twice the speed. May skip frames on busy devices.</p>
+            </div>
           </fieldset>
           <p class="video-hint" id="video-limit"></p>
           <p class="notice bad" id="video-error" role="alert" hidden></p>
           <div class="actions">
             <button type="button" class="go-btn" id="video-start" aria-describedby="video-limit" disabled>
               <svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg>
-              Export video
+              <span id="video-action">Export video</span>
               <svg class="ico go-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
             </button>
             <div class="video-row" id="video-progress" hidden>
@@ -226,7 +231,7 @@
                 <span class="drop-idle"><strong>Drop files here</strong> or <span class="linkish">choose files</span></span>
                 <span class="drop-over" aria-hidden="true">Let go. I've got it.</span>
               </span>
-              <span class="drop-sub">Drop a ZIP or RAR to browse it, or one video to change its quality. Paste files or text with Ctrl+V. Up to <span id="drop-max">100 MB</span> each, except video.</span>
+              <span class="drop-sub">Browse ZIPs and RARs up to 512 MB or drop videos together. Other files up to <span id="drop-max">100 MB</span> each. Paste with Ctrl+V.</span>
               <span class="drop-formats" id="drop-formats" aria-hidden="true"></span>
               <input id="file-input" type="file" multiple class="sr-only" />
             </label>
