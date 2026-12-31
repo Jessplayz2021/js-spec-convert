@@ -11,13 +11,13 @@
   background: var(--panel-deep);
   border: 1px solid var(--line-strong);
   border-radius: 7px;
-  font-size: 13px;
-  min-height: 36px;
+  font-size: 17px;
+  min-height: 44px;
   padding: 8px 12px;
 }
 #archive-search::placeholder { color: var(--muted); }
 #archive-search:focus-visible { border-color: var(--accent); }
-#archive-path { gap: 0; margin-bottom: 6px; font-size: 13px; font-weight: 620; }
+#archive-path { gap: 0; margin-bottom: 6px; font-size: 17px; }
 #archive-path button {
   background: none;
   border: 0;
@@ -37,7 +37,7 @@
 }
 #archive-children button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 #archive-children .ico { color: var(--accent); }
-#archive-showing:not(:empty) { margin-bottom: 10px; color: var(--accent-hi); font-size: 12px; }
+#archive-showing:not(:empty) { margin-bottom: 10px; color: var(--accent-hi); font-size: 17px; }
 @media (max-width: 600px) {
   #archive-search { font-size: 16px; min-height: 44px; flex-basis: 100%; }
   #archive-path button { min-height: 44px; }

@@ -61,3 +61,9 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 `public/convert/blake2sp.js` was written from the BLAKE2 specification
 (<https://www.blake2.net/>, RFC 7693). BLAKE2 and its reference code are dedicated to the
 public domain (CC0 1.0); no code was copied.
+
+## Overpass
+
+<https://github.com/RedHatOfficial/Overpass>, SIL Open Font License 1.1. Copyright 2021 The Overpass
+Project Authors. `public/fonts/` holds Overpass (600 and 800) and Overpass Mono (700), Latin
+characters only. The licence is in `public/fonts/OFL.txt`.

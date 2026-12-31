@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f0e0b" />
+  <meta name="theme-color" content="#0b0f12" />
   <meta name="description" content="JS SPEC CONVERT - convert videos, images, data and text files, open zips and RARs, and make zips, in your browser. Files never leave your device." />
   <meta name="referrer" content="no-referrer" />
   <title>JS SPEC // CONVERT</title>
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -28,55 +28,26 @@
   <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/></symbol>
   <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v11.5a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M13.5 3.5v4h4M8.5 12h7M8.5 15.5h7"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m10 8.8 5 3.2-5 3.2Z"/></symbol>
-  <symbol id="i-map" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8.2 6h7.6M6 8.2v7.6M7.6 7.6l8.8 8.8"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v11.5a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M13.5 3.5v4h4"/></symbol>
-  <symbol id="i-files" viewBox="0 0 24 24"><path d="M8.5 6.5V5A1.5 1.5 0 0 1 10 3.5h5.5l4 4V17a1.5 1.5 0 0 1-1.5 1.5h-1.5"/><path d="M5.5 6.5h6l3.5 3.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5V8a1.5 1.5 0 0 1 1.5-1.5Z"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></symbol>
   <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z"/><path d="M12 3.5v2m0 2v2m0 2v2"/><rect x="10.5" y="13.5" width="3" height="3.5" rx="0.8"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.2l2 2.2H19A1.5 1.5 0 0 1 20.5 9.2v8.3A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5Z"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
-  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M4 20h16M7 20V9m5 11V5m5 15v-8"/></symbol>
-  <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M7.5 18.5H17a4 4 0 0 0 1.2-7.8 6 6 0 0 0-9.9-3.6M5.6 9.4A4.5 4.5 0 0 0 7 18.4"/><path d="m3.5 3.5 17 17"/></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="app-shell">
-  <aside class="sidebar" aria-label="CONVERT">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">C<span>.</span></div>
-      <div class="brand-text"><strong>JS SPEC</strong><span>CONVERT <i id="brand-version"></i></span></div>
-    </div>
-    <div class="workspace" id="side-status">
-      <span class="pip" aria-hidden="true"></span>
-      <div><strong id="side-state">READY</strong><small id="side-note">Feed me a file.</small></div>
-    </div>
-    <p class="nav-label">CONVERT</p>
-    <nav class="nav" aria-label="Converter">
-      <a class="nav-item active" href="#machine"><svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg><span>Convert a file</span></a>
-      <button type="button" class="nav-item" id="nav-archive"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span>Open ZIP or RAR</span></button>
-      <a class="nav-item" href="#video"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg><span>Video quality</span></a>
-      <a class="nav-item" href="#map"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span>What can it become</span></a>
-    </nav>
-    <p class="nav-label nav-label-second">FORMATS</p>
-    <nav class="nav" id="family-nav" aria-label="Format families"></nav>
-    <div class="sidebar-bottom">
-      <div class="side-head"><span class="pip small" aria-hidden="true"></span>LOCAL ONLY<span class="side-version" id="side-version"></span></div>
-      <small>Files never leave this device. Works offline once opened.</small>
-    </div>
-  </aside>
-
-  <div class="main-area">
-    <header class="topbar">
-      <p class="breadcrumb">CONVERT <b aria-hidden="true">/</b> <strong>CONVERT A FILE</strong></p>
-      <div class="top-actions">
-        <span class="top-summary"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Nothing is uploaded, not even to this PC</span>
-        <button type="button" class="action-btn" id="top-choose"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Choose files</button>
-      </div>
+    <header class="top">
+      <h1 class="brand"><svg viewBox="0 0 54 44" aria-hidden="true"><rect x="3" y="12" width="48" height="29" rx="5"/><path class="handle" d="M18 12V7q0-4 4-4h10q4 0 4 4v5"/><path class="arrow" d="M16 26h20m-7-7 8 7-8 7"/></svg>Convert</h1>
+      <nav class="nav" aria-label="Tools">
+        <a class="active" href="#machine">Convert files</a>
+        <button type="button" id="nav-archive">Open a ZIP or RAR</button>
+        <a href="#video">Video quality</a>
+        <a href="#map">What can it become?</a>
+      </nav>
     </header>
 
     <div id="ios-tip" class="ios-tip" role="dialog" aria-labelledby="ios-tip-text" hidden>
@@ -90,7 +61,6 @@
         <div class="panel step-panel video-source" id="video-source" data-state="active">
           <div class="panel-head">
             <div>
-              <span class="panel-kicker"><span class="num">01</span> SOURCE</span>
               <h2 id="video-heading" tabindex="-1">Video quality</h2>
             </div>
             <div id="video-file-actions" class="head-actions" hidden>
@@ -119,7 +89,6 @@
         <div class="panel step-panel" id="video-output">
           <div class="panel-head">
             <div>
-              <span class="panel-kicker"><span class="num">02</span> OUTPUT</span>
               <h2 id="video-size" aria-live="polite">Choose your settings</h2>
             </div>
           </div>
@@ -170,109 +139,71 @@
         </div>
       </section>
 
-      <div class="page-head">
-        <p class="eyebrow">CONVERTER <span class="slash" aria-hidden="true">/</span> ON THIS DEVICE</p>
-        <h1>Drop it. Swap <span>it</span>.</h1>
-        <p class="lede">Browse ZIPs and RARs, resize videos or convert pictures, data, text and War Thunder replays. It all happens on your device.</p>
-        <div class="quick-tools">
-          <button type="button" class="action-btn" id="open-archive"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Open ZIP or RAR</button>
-          <button type="button" class="ghost-btn" id="new-zip"><svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>ZIP files</button>
-          <button type="button" class="ghost-btn" id="zip-folder" hidden><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>ZIP a folder</button>
-          <a href="#video" class="ghost-btn"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg>Video quality</a>
-          <input id="archive-input" type="file" accept=".zip,.rar" hidden />
-          <input id="zip-input" type="file" multiple hidden />
-          <input id="folder-input" type="file" webkitdirectory multiple hidden />
-        </div>
-      </div>
-
-      <ul class="stat-grid" aria-label="At a glance">
-        <li class="stat-card">
-          <p class="stat-top">CONVERSIONS <svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg></p>
-          <p class="stat-value mono" id="stat-conversions"></p>
-          <p class="stat-sub" id="stat-conversions-sub"></p>
-        </li>
-        <li class="stat-card">
-          <p class="stat-top">FORMATS <svg class="ico" aria-hidden="true"><use href="#i-map"/></svg></p>
-          <p class="stat-value mono" id="stat-formats"></p>
-          <p class="stat-sub">In and out. See the map below</p>
-        </li>
-        <li class="stat-card">
-          <p class="stat-top">UPLOADED <svg class="ico" aria-hidden="true"><use href="#i-cloud-off"/></svg></p>
-          <p class="stat-value mono">0 <small>bytes</small></p>
-          <p class="stat-sub">There's no upload route. At all</p>
-        </li>
-        <li class="stat-card">
-          <p class="stat-top">PER FILE <svg class="ico" aria-hidden="true"><use href="#i-scale"/></svg></p>
-          <p class="stat-value mono" id="stat-max"></p>
-          <p class="stat-sub">Video uses a separate limit</p>
-        </li>
-      </ul>
+      <section class="flights" id="flights" aria-labelledby="flights-heading">
+        <h2 id="flights-heading" class="sr-only">Your files</h2>
+        <div class="flight flight-head" aria-hidden="true"><span>File</span><span>Turning into</span><span>Size</span><span>Status</span></div>
+        <ul id="file-list" class="file-list" aria-label="Files to convert"></ul>
+        <div id="flights-empty" aria-hidden="true"></div>
+        <button type="button" id="clear-files" class="ghost-btn" hidden>Clear all</button>
+      </section>
 
       <div class="machine-wrap" id="machine">
-        <ol class="rail" id="rail" aria-label="Steps">
-          <li class="rail-step" data-step="1"><span class="rail-num">01</span><span class="rail-text"><b>FILES</b><small class="rail-note"></small></span></li>
-          <li class="rail-step" data-step="2"><span class="rail-num">02</span><span class="rail-text"><b>MAKE IT</b><small class="rail-note"></small></span></li>
-          <li class="rail-step" data-step="3"><span class="rail-num">03</span><span class="rail-text"><b>DOWNLOAD</b><small class="rail-note"></small></span></li>
-        </ol>
-
         <div class="machine empty" id="machine-grid">
-          <section class="panel step-panel" id="files-panel" aria-labelledby="files-heading">
-            <div class="panel-head">
-              <div>
-                <span class="panel-kicker"><span class="num">01</span> FILES</span>
-                <h2 id="files-heading">What are we working with?</h2>
-              </div>
-              <button type="button" id="clear-files" class="ghost-btn" hidden>Clear all</button>
-            </div>
-
-            <label id="drop" class="drop" for="file-input">
-              <span class="drop-mark"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg></span>
-              <span class="drop-main">
-                <span class="drop-idle"><strong>Drop files here</strong> or <span class="linkish">choose files</span></span>
-                <span class="drop-over" aria-hidden="true">Let go. I've got it.</span>
-              </span>
-              <span class="drop-sub">Browse ZIPs and RARs up to 512 MB or drop videos together. Other files up to <span id="drop-max">100 MB</span> each. Paste with Ctrl+V.</span>
-              <span class="drop-formats" id="drop-formats" aria-hidden="true"></span>
-              <input id="file-input" type="file" multiple class="sr-only" />
+          <section class="scan" id="files-panel" aria-labelledby="scan-title">
+            <label id="drop" class="scan-drop" for="file-input">
+              <svg class="scene" id="scene-painted" viewBox="0 0 1050 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+              <span class="ray" aria-hidden="true"><svg class="scene" id="scene-xray" viewBox="0 0 1050 600" preserveAspectRatio="xMidYMax slice"></svg></span>
+              <span class="beam" aria-hidden="true"></span>
+              <span class="scan-say"><strong id="scan-title">Drop your bags here</strong><span id="scan-note">Or click to choose files. Nothing leaves this device.</span></span>
+              <span class="scan-key" aria-hidden="true"><i class="f-image"></i>Pictures <i class="f-data"></i>Tables <i class="f-text"></i>Text</span>
+              <span class="scan-over" aria-hidden="true">Let go. I've got it.</span>
+              <input id="file-input" type="file" multiple class="sr-only" aria-describedby="scan-note scan-limits" />
             </label>
-
-            <ul id="file-list" class="file-list" aria-label="Files to convert"></ul>
+            <div class="quick-tools">
+              <button type="button" class="ghost-btn" id="open-archive"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Open ZIP or RAR</button>
+              <button type="button" class="ghost-btn" id="new-zip"><svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>ZIP files</button>
+              <button type="button" class="ghost-btn" id="zip-folder" hidden><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>ZIP a folder</button>
+              <input id="archive-input" type="file" accept=".zip,.rar" hidden />
+              <input id="zip-input" type="file" multiple hidden />
+              <input id="folder-input" type="file" webkitdirectory multiple hidden />
+            </div>
           </section>
 
-          <section class="panel step-panel" aria-labelledby="target-heading" id="target-panel" hidden>
-            <div class="panel-head">
-              <div>
-                <span class="panel-kicker"><span class="num">02</span> MAKE IT</span>
-                <h2 id="target-heading">What should it become?</h2>
-              </div>
+          <section class="console" aria-labelledby="target-heading" id="target-panel">
+            <h2 id="target-heading">What it takes</h2>
+            <div id="console-idle">
+              <dl class="facts">
+                <div><dt id="stat-conversions"></dt><dd>conversions</dd></div>
+                <div><dt id="stat-formats"></dt><dd>formats</dd></div>
+                <div><dt id="stat-max"></dt><dd>most per file</dd></div>
+                <div><dt>0 bytes</dt><dd>uploaded, ever</dd></div>
+              </dl>
+              <p id="scan-limits">ZIPs and RARs open up to 512 MB, and videos have their own limits. You can also paste with Ctrl+V.</p>
             </div>
-            <p id="target-empty" class="notice" hidden></p>
-            <div id="targets" class="targets" role="radiogroup" aria-labelledby="target-heading"></div>
-            <p id="target-hint" class="hint" aria-live="polite"></p>
+            <div id="target-body" hidden>
+              <p id="target-empty" class="notice" hidden></p>
+              <div id="targets" class="targets" role="radiogroup" aria-labelledby="target-heading"></div>
+              <p id="target-hint" class="hint" aria-live="polite"></p>
 
-            <details id="options" class="options" hidden>
-              <summary><span class="panel-kicker">OPTIONS</span><span class="options-sub">Tweak it, or leave it. The defaults are sensible.</span></summary>
-              <form id="options-form" class="options-form" novalidate></form>
-              <button type="button" id="options-reset" class="ghost-btn">Back to the defaults</button>
-            </details>
+              <details id="options" class="options" open hidden>
+                <summary>Settings</summary>
+                <form id="options-form" class="options-form" novalidate></form>
+                <button type="button" id="options-reset" class="ghost-btn">Back to the defaults</button>
+              </details>
 
-            <div class="actions">
-              <button type="button" id="convert" class="go-btn" disabled>
-                <svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg>
-                <span id="convert-label">Convert</span>
-                <svg class="ico go-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
-              </button>
-              <button type="button" id="make-zip" class="ghost-btn zip-btn" hidden>
-                <svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>
-                <span id="make-zip-label">Make a zip</span>
-              </button>
+              <div class="actions">
+                <button type="button" id="convert" class="go-btn" disabled><span id="convert-label">Send it through</span></button>
+                <button type="button" id="make-zip" class="ghost-btn zip-btn" hidden>
+                  <svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg>
+                  <span id="make-zip-label">Make a zip</span>
+                </button>
+              </div>
             </div>
           </section>
 
           <section class="panel archive-panel" aria-labelledby="archive-heading" id="archive-panel" hidden>
             <div class="panel-head">
               <div class="archive-head">
-                <span class="panel-kicker"><svg class="ico" aria-hidden="true"><use href="#i-zip"/></svg> INSIDE THE ARCHIVE</span>
                 <h2 id="archive-heading" class="archive-title"></h2>
                 <p id="archive-meta" class="archive-meta"></p>
               </div>
@@ -317,7 +248,6 @@
           <section class="panel step-panel" aria-labelledby="results-heading" id="results-panel" hidden>
             <div class="panel-head">
               <div>
-                <span class="panel-kicker"><span class="num">03</span> DOWNLOAD</span>
                 <h2 id="results-heading">Done. Come and get it.</h2>
               </div>
               <div class="head-actions">
@@ -336,9 +266,9 @@
 
       <section class="panel map" id="map" aria-labelledby="map-heading">
         <div class="map-head">
-          <span class="panel-kicker" id="map-kicker">THE MAP</span>
           <h2 id="map-heading">What can it become?</h2>
           <p>Pick a format (or just hover one) and everything it can turn into lights up.</p>
+          <nav class="jumps" id="family-nav" aria-label="Format families"></nav>
         </div>
         <div class="map-body">
           <div class="board" id="board"></div>
@@ -349,30 +279,30 @@
     </main>
 
     <footer class="footer">
-      <span>JS SPEC <b>//</b> CONVERT <span id="version"></span> · DROP IT. SWAP IT.</span>
-      <span><span class="pip small" aria-hidden="true"></span>Works offline once opened · <a href="https://github.com/Jessplayz2021/js-spec-convert" rel="noopener noreferrer" target="_blank">Source</a></span>
+      <span>JS SPEC <b>//</b> CONVERT <span id="version"></span></span>
+      <span>Works offline once opened · <a href="https://github.com/Jessplayz2021/js-spec-convert" rel="noopener noreferrer" target="_blank">Source</a></span>
     </footer>
-  </div>
 </div>
 
 <template id="file-item">
   <li class="file">
-    <span class="file-tile"><svg class="ico file-ico" aria-hidden="true"><use href="#i-file"/></svg></span>
-    <div class="file-main">
-      <p class="file-name"></p>
-      <p class="file-meta"></p>
+    <div class="flight">
+      <span class="flaps file-name"></span>
+      <span class="flaps file-to"></span>
+      <span class="flaps file-size"></span>
+      <span class="flaps file-status"></span>
+      <span class="file-tools">
+        <button type="button" class="ghost-btn open" hidden>Open</button>
+        <label class="file-kind">
+          <span class="sr-only">Read it as</span>
+          <select class="kind-select"></select>
+        </label>
+        <button type="button" class="icon-btn remove" aria-label="Remove">
+          <svg class="ico" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </span>
     </div>
-    <button type="button" class="ghost-btn open" hidden>
-      <svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>
-      <span>Open</span>
-    </button>
-    <label class="file-kind">
-      <span class="sr-only">Read it as</span>
-      <select class="kind-select"></select>
-    </label>
-    <button type="button" class="icon-btn remove" aria-label="Remove">
-      <svg class="ico" aria-hidden="true"><use href="#i-close"/></svg>
-    </button>
+    <p class="file-note" hidden></p>
   </li>
 </template>
 

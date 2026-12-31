@@ -1,5 +1,5 @@
-// Draws the Home Screen icons (public/icons/icon-180.png and icon-512.png): a dark square with a
-// yellow tile holding two arrows passing each other (convert this into that). No dependencies
+// Draws the Home Screen icons (public/icons/icon-180.png and icon-512.png): a dark suitcase
+// on airport yellow, with an arrow through it (convert this into that). No dependencies
 // beyond Node itself; the approach is ABC's tools/make-icons.mjs (a tiny PNG writer and supersampled shapes).
 // Run from the repository root: node tools/make-icons.mjs   (or npm run icons)
 // A test checks the committed PNGs match this script, so change the drawing here and re-run it.
@@ -49,11 +49,8 @@ const png = (size, rgb) => {
 
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.min(1, Math.max(0, t)));
-const TOP = [0x2c, 0x28, 0x18]; // lifted olive
-const BOTTOM = [0x0f, 0x0e, 0x0b]; // the page's background
-const YELLOW = [0xfc, 0xd3, 0x4d]; // --accent
-const YELLOW_DEEP = [0xf0, 0xb4, 0x29];
-const INK = [0x2a, 0x1f, 0x02]; // --accent-ink
+const YELLOW = [0xff, 0xcb, 0x05]; // --yellow
+const INK = [0x0f, 0x1a, 0x22]; // --ink
 
 /** Distance from (x, y) to the segment (ax, ay)-(bx, by). */
 function toSegment(x, y, ax, ay, bx, by) {
@@ -70,46 +67,26 @@ function inRoundRect(x, y, [x0, y0, x1, y1], r) {
   return Math.hypot(dx, dy) <= r;
 }
 
-/** Inside the triangle a-b-c? */
-function inTriangle(x, y, [[ax, ay], [bx, by], [cx, cy]]) {
-  const side = (px, py, qx, qy) => (x - qx) * (py - qy) - (px - qx) * (y - qy);
-  const d1 = side(ax, ay, bx, by);
-  const d2 = side(bx, by, cx, cy);
-  const d3 = side(cx, cy, ax, ay);
-  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-}
-
-// In unit coordinates (0..1): the tile, then two arrows: one pointing right along the top, one
-// pointing left along the bottom, like the page's swap icon.
-const TILE = [0.17, 0.17, 0.83, 0.83];
-const TILE_R = 0.16;
-const STROKE = 0.035;
-const ARROWS = [
-  { shaft: [0.3, 0.41, 0.66, 0.41], head: [[0.73, 0.41], [0.6, 0.31], [0.6, 0.51]] },
-  { shaft: [0.7, 0.59, 0.34, 0.59], head: [[0.27, 0.59], [0.4, 0.49], [0.4, 0.69]] },
-];
+// In unit coordinates (0..1), inside the middle 80% so a maskable crop never clips it.
+const CASE = [0.17, 0.34, 0.83, 0.77];
+const HANDLE = [[0.37, 0.36, 0.37, 0.24], [0.37, 0.24, 0.63, 0.24], [0.63, 0.24, 0.63, 0.36]];
+const ARROW = [[0.32, 0.555, 0.66, 0.555], [0.55, 0.445, 0.67, 0.555], [0.55, 0.665, 0.67, 0.555]];
+const near = (lines, x, y, r) => lines.some((l) => toSegment(x, y, ...l) <= r);
 
 export function draw(size) {
   const rgb = Buffer.alloc(size * size * 3);
   const samples = 4; // 4x4 supersampling for smooth edges
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
-      const u = (px + 0.5) / size;
-      const v = (py + 0.5) / size;
-      let colour = mix(TOP, BOTTOM, u * 0.3 + v * 0.7);
-      let tile = 0;
-      let mark = 0;
+      let bag = 0;
       for (let sy = 0; sy < samples; sy++) {
         for (let sx = 0; sx < samples; sx++) {
           const x = (px + (sx + 0.5) / samples) / size;
           const y = (py + (sy + 0.5) / samples) / size;
-          if (inRoundRect(x, y, TILE, TILE_R)) tile++;
-          if (ARROWS.some((a) => toSegment(x, y, ...a.shaft) <= STROKE || inTriangle(x, y, a.head))) mark++;
+          if ((inRoundRect(x, y, CASE, 0.07) || near(HANDLE, x, y, 0.036)) && !near(ARROW, x, y, 0.036)) bag++;
         }
       }
-      const n = samples * samples;
-      colour = mix(colour, mix(YELLOW, YELLOW_DEEP, (v - 0.17) / 0.66), tile / n);
-      colour = mix(colour, INK, mark / n);
+      const colour = mix(YELLOW, INK, bag / (samples * samples));
       const at = (py * size + px) * 3;
       rgb[at] = Math.round(colour[0]);
       rgb[at + 1] = Math.round(colour[1]);

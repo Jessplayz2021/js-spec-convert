@@ -5,7 +5,7 @@ A local file converter and archive manager for Windows and the web. Browse ZIPs 
 - **Windows users** can start with the [portable EXE](#portable-windows-app). The [quick guide](desktop/Start-here.txt) covers Explorer shortcuts, archives and video.
 - **Video quality** lets you turn a 4K clip into a 1080p copy, for example. [See video settings](#video-quality).
 - **Drop, choose or paste** files (a copied picture or some text works too), up to 100 MB per standard input and 512 MB to open an archive. Video has its own limits.
-- **Pick what to convert to.** CONVERT works out what each file is from its first bytes and its name, and only offers what makes sense. If it guessed wrong (a CSV saved as `.txt`), pick the right kind under the file's name.
+- **Pick what to convert to.** CONVERT works out what each file is from its first bytes and its name, and only offers what makes sense. If it guessed wrong (a CSV saved as `.txt`), pick the right kind next to the file's name.
 - **Options** where they matter: size and quality for pictures, delimiters and headers for tables, indentation, line endings and so on. Your choices are remembered on this device.
 - **Download** each result, **Share** it (on a phone), or **Download all** as one `.zip`.
 - **Open zips and RARs**: drop one and see every file inside, with its folder and size. Pick some (or all) and download them, one file as it is or several as a zip. **Make a zip** of any files you drop. See [Zips and RARs](#zips-and-rars).
