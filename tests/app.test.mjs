@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers.mjs';
-import { commonConverters, groupConverters, uniqueNames, sizeChange, pastedName, savedOptions, FAMILIES, familyOf, shortName, becomes, formatMap, machineSteps } from '../public/app.js';
+import { commonConverters, groupConverters, uniqueNames, sizeChange, pastedName, savedOptions, FAMILIES, familyOf, shortName, becomes, formatMap, machineSteps, boardRow } from '../public/app.js';
+import { fitName } from '../public/belt.js';
 import { CONVERTERS, convertersFor } from '../public/convert/index.js';
 import { GROUPS, KINDS } from '../public/convert/core.js';
 import { STATIC } from '../server.mjs';
@@ -102,6 +103,28 @@ test('machineSteps: the rail lights up one step at a time', () => {
   assert.equal(machineSteps({ ready: 1 })[2].note, '1 file ready');
 });
 
+test('boardRow: what the departure board says about a file, from dropped to done', () => {
+  const jpeg = CONVERTERS.find((c) => c.to === 'jpeg');
+  const file = { id: 1, kind: 'png', size: 2048, error: null };
+  assert.deepEqual(boardRow(file), { to: '', size: '2 KB', status: 'Waiting', tone: '' });
+  assert.deepEqual(boardRow(file, jpeg), { to: 'JPG', size: '2 KB', status: 'Ready', tone: 'good' });
+  assert.equal(boardRow(file, jpeg, 1).status, 'Scanning');
+  assert.equal(boardRow(file, jpeg, 2).status, 'Waiting', 'another file is going through');
+  assert.deepEqual(boardRow({ ...file, done: { id: jpeg.id, size: 1024 } }, jpeg), { to: 'JPG', size: '1 KB', status: 'Done', tone: 'good' });
+  assert.equal(boardRow({ ...file, done: { id: jpeg.id, size: null } }, jpeg).status, 'Failed');
+  assert.equal(boardRow({ ...file, done: { id: 'something-else', size: 1024 } }, jpeg).status, 'Ready', 'done as another format');
+  assert.equal(boardRow({ ...file, error: 'Too big' }, jpeg).status, 'Refused');
+  assert.equal(boardRow({ ...file, kind: 'zip' }).to, 'Open');
+  // Everything it can say fits its flaps (6 for the format, 8 for the status).
+  for (const c of CONVERTERS) assert.ok((c.to === 'any' ? 'Text' : shortName(c.to)).length <= 6, c.id);
+});
+
+test('fitName: long names keep their ending', () => {
+  assert.equal(fitName('runs.csv', 17), 'runs.csv');
+  assert.equal(fitName('a-really-long-holiday-photo.jpeg', 17), 'a-really-lo….jpeg');
+  assert.equal([...fitName('no-ending-but-a-very-long-name', 17)].length, 17);
+});
+
 test('the page has nothing the CSP would block: no inline scripts, styles or handlers', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
   assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=/i);
@@ -111,7 +134,7 @@ test('the page has nothing the CSP would block: no inline scripts, styles or han
 
 test('the page never builds markup from strings', () => {
   // Comments may name what's never used; the code may not.
-  for (const file of ['app.js', 'archive-view.js', 'archive-worker.js', 'pwa.js']) {
+  for (const file of ['app.js', 'belt.js', 'archive-view.js', 'archive-worker.js', 'pwa.js']) {
     const src = fs.readFileSync(path.join(ROOT, 'public', file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, file);
     assert.doesNotMatch(src, /\bfetch\([^)]*(POST|method)/, `${file}: nothing is ever sent`);

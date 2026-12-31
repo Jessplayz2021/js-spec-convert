@@ -26,6 +26,7 @@ export const DEMO_PORT = 4204;
 const HTML = 'text/html; charset=utf-8';
 const JS = 'text/javascript; charset=utf-8';
 const PNG = 'image/png';
+const WOFF2 = 'font/woff2';
 const SW_FILE = 'public/sw.js';
 const js = (name) => [`/${name}`, [`public/${name}`, JS]];
 
@@ -37,6 +38,7 @@ export const STATIC = Object.freeze(Object.fromEntries([
   ['/app.css', ['public/app.css', 'text/css; charset=utf-8']],
   js('app.js'),
   js('pwa.js'),
+  js('belt.js'),
   js('archive-tools.js'),
   ['/archive-tools.css', ['public/archive-tools.css', 'text/css; charset=utf-8']],
   js('extract-folder.js'),
@@ -73,6 +75,10 @@ export const STATIC = Object.freeze(Object.fromEntries([
   js('convert/html-text.js'),
   js('convert/wrpl.js'),
   js('convert/games.js'),
+  ['/fonts/overpass-600.woff2', ['public/fonts/overpass-600.woff2', WOFF2]],
+  ['/fonts/overpass-800.woff2', ['public/fonts/overpass-800.woff2', WOFF2]],
+  ['/fonts/overpass-mono-700.woff2', ['public/fonts/overpass-mono-700.woff2', WOFF2]],
+  ['/fonts/OFL.txt', ['public/fonts/OFL.txt', 'text/plain; charset=utf-8']],
   ['/favicon.svg', ['public/favicon.svg', 'image/svg+xml']],
   ['/manifest.webmanifest', ['public/manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/apple-touch-icon.png', ['public/icons/icon-180.png', PNG]],

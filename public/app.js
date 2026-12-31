@@ -5,8 +5,8 @@
 // The flow: 1 add files (drop, choose, paste) -> 2 pick what to convert them to, with options ->
 // 3 download each result, share it (phone), or download them all as one .zip. Any files can also
 // go into one zip, and a zip or RAR opens in the archive view: its files, picked and downloaded
-// one by one or as a zip (archive-view.js, run off this thread by archive-worker.js). The step rail and
-// the sidebar's status card follow along. Under it, "What can it become?" is a map of every format,
+// one by one or as a zip (archive-view.js, run off this thread by archive-worker.js). The departure board
+// lists the files and the scanner shows them as suitcases (belt.js). Under it, "What can it become?" is a map of every format,
 // built from the converter registry: pick (or hover) one and what it turns into lights up.
 // The pure helpers at the top are exported for tests/app.test.mjs; main() only runs in a browser.
 
@@ -16,6 +16,7 @@ import { MAX_ARCHIVE_BYTES, ROW_STATE, archiveJob, archiveRows, archiveSummary, 
 
 import { initVideo } from './video-view.js';
 import { createArchiveTools } from './archive-tools.js';
+import { SAMPLE, drawBelt, fitName, setFlaps } from './belt.js';
 
 const OPTIONS_KEY = 'convert.options.v1';
 const LAST_TARGET_KEY = 'convert.lastTarget.v1';
@@ -138,6 +139,24 @@ export function machineSteps({ files = 0, usable = 0, bytes = 0, target = null, 
   return [one, two, three];
 }
 
+// How many flaps each column of the departure board has.
+const FLAPS = Object.freeze({ name: 17, to: 6, size: 8, status: 8 });
+
+/**
+ * One file's line on the departure board: { to, size, status, tone }. `scanning` is the id of the file
+ * being converted now, or null. A file's `done` is { id, size }: the converter it last went
+ * through and its new size (null when that failed).
+ */
+export function boardRow(file, target = null, scanning = null) {
+  const row = (to, size, status, tone = '') => ({ to, size: formatBytes(size), status, tone });
+  if (file.error) return row('', file.size, 'Refused', 'bad');
+  if (!target || file.size > MAX_FILE_BYTES) return isArchiveKind(file.kind) ? row('Open', file.size, 'Ready', 'good') : row('', file.size, 'Waiting');
+  const to = target.to === 'any' ? 'Text' : shortName(target.to);
+  if (scanning === file.id) return row(to, file.size, 'Scanning', 'busy');
+  if (file.done?.id === target.id) return file.done.size === null ? row(to, file.size, 'Failed', 'bad') : row(to, file.done.size, 'Done', 'good');
+  return scanning === null ? row(to, file.size, 'Ready', 'good') : row(to, file.size, 'Waiting');
+}
+
 // ---------- browser ----------
 
 function readStore(key, fallback) {
@@ -186,6 +205,7 @@ function main() {
     results: [], // { name, mime, bytes, size, notes, before, error, url }
     store: readStore(OPTIONS_KEY, {}),
     busy: false,
+    scanning: null, // the id of the file being converted
     nextId: 1,
     // The open archive: { id (its file's), name, file, kind, format, rows, picked, notes, error, status, busy, token }
     archive: null,
@@ -199,7 +219,6 @@ function main() {
     const active = !$('video-panel').hidden;
     const archive = !active && !!state.archive;
     document.body.classList.toggle('archive-mode', archive);
-    document.querySelector('.breadcrumb strong').textContent = active ? 'VIDEO QUALITY' : archive ? 'ARCHIVES' : 'CONVERT A FILE';
     $('nav-archive').classList.toggle('active', archive);
     for (const link of document.querySelectorAll('.nav a')) {
       link.classList.toggle('active', !archive && link.hash === (location.hash || '#machine'));
@@ -266,28 +285,25 @@ function main() {
     for (const f of state.files) {
       const node = $('file-item').content.firstElementChild.cloneNode(true);
       const kind = f.asKind ?? f.kind;
-      const family = familyOf(kind);
-      node.classList.add(`f-${family}`);
       if (f.error) node.classList.add('bad');
-      node.querySelector('.file-ico use').setAttribute('href', `#${f.error ? 'i-warn' : FAMILY_ICON[family] ?? 'i-file'}`);
-      node.querySelector('.file-name').textContent = f.name;
       node.querySelector('.file-name').title = f.name;
-      node.querySelector('.file-meta').textContent = f.error ?? `${formatBytes(f.size)} · ${KINDS[f.kind].label}${f.asKind ? `, read as ${KINDS[f.asKind].label}` : ''}`;
+      const note = node.querySelector('.file-note');
+      note.textContent = f.error ? `${f.name}: ${f.error}` : f.size > MAX_FILE_BYTES ? 'Too big to convert, but the archive tools can open it.' : '';
+      note.hidden = !note.textContent;
       const select = node.querySelector('.kind-select');
       if (f.error || f.size > MAX_FILE_BYTES) select.closest('label').hidden = true;
-      if (!f.error && f.size > MAX_FILE_BYTES) node.querySelector('.file-meta').textContent += ' · Archive tools only';
       const options = kinds.includes(f.kind) ? kinds : [f.kind, ...kinds];
       for (const k of options) select.append(el('option', { value: k, text: KINDS[k].label, selected: k === kind }));
       select.setAttribute('aria-label', `Read ${f.name} as`);
       select.addEventListener('change', () => {
         f.asKind = select.value === f.kind ? null : select.value;
+        f.done = null;
         renderFiles();
         renderTargets();
       });
       if (!f.error && isArchiveKind(f.kind)) {
         const open = node.querySelector('.open');
         open.hidden = false;
-        node.classList.add('has-open');
         open.setAttribute('aria-label', `Open ${f.name} and see what's inside`);
         open.addEventListener('click', () => openArchive(f));
       }
@@ -305,11 +321,42 @@ function main() {
       });
       list.append(node);
     }
-    $('clear-files').hidden = state.files.length === 0;
+    $('clear-files').hidden = state.files.length < 2;
+    // Blank rows keep the board three high until there are that many files.
+    [...$('flights-empty').children].forEach((row, i) => { row.hidden = i < state.files.length; });
+    renderBelt();
     renderMachine();
   }
 
-  // ----- the machine: the step rail, the panels' states and the sidebar's status card -----
+  // ----- the machine: the departure board, the belt and what the scanner says -----
+
+  function renderBoard() {
+    const target = usable().length ? converterById(state.targetId) : null;
+    [...$('file-list').children].forEach((node, i) => {
+      const f = state.files[i];
+      const row = boardRow(f, target, state.scanning);
+      setFlaps(node.querySelector('.file-name'), f.name, FLAPS.name);
+      for (const key of ['to', 'size', 'status']) setFlaps(node.querySelector(`.file-${key}`), row[key], FLAPS[key]);
+      node.dataset.tone = row.tone;
+    });
+  }
+
+  let onBelt = null;
+  function renderBelt() {
+    // The newest three. A file that was refused never gets on.
+    const bags = state.files.filter((f) => !f.error).slice(-3).map((f) => {
+      const kind = f.asKind ?? f.kind;
+      return {
+        id: f.id,
+        family: isArchiveKind(kind) ? 'archive' : familyOf(kind),
+        label: (kind === 'any' ? extensionOf(f.name) || 'file' : shortName(kind)).toUpperCase().slice(0, 6),
+      };
+    });
+    const key = JSON.stringify(bags);
+    if (key === onBelt) return;
+    onBelt = key;
+    drawBelt($('scene-painted'), $('scene-xray'), bags.length ? bags : SAMPLE);
+  }
 
   function renderMachine() {
     const files = usable();
@@ -323,23 +370,17 @@ function main() {
       ready,
       busy: state.busy,
     });
-    [...$('rail').children].forEach((li, i) => {
-      li.dataset.state = steps[i].state;
-      li.querySelector('.rail-note').textContent = steps[i].note;
-      if (steps[i].state === 'active') li.setAttribute('aria-current', 'step');
-      else li.removeAttribute('aria-current');
-    });
     ['files-panel', 'target-panel', 'results-panel'].forEach((id, i) => { $(id).dataset.state = steps[i].state; });
     $('machine-grid').classList.toggle('empty', state.files.length === 0);
+    $('files-panel').classList.toggle('busy', state.busy);
     const n = (count) => (count === 1 ? '1 file' : `${count} files`);
-    const [label, note, mood] = state.busy ? ['CONVERTING', 'Hang tight, nearly there.', 'busy']
-      : ready ? ['DONE', `${n(ready)} ready to download.`, 'done']
-        : files.length && c ? ['ARMED', `${n(files.length)} → ${c.label}. Hit Convert.`, 'loaded']
-        : files.length ? ['LOADED', `${n(files.length)} in. Pick what ${files.length === 1 ? 'it becomes' : 'they become'}.`, 'loaded']
-          : ['READY', 'Feed me a file.', 'ready'];
-    $('side-state').textContent = label;
-    $('side-note').textContent = note;
-    $('side-status').dataset.state = mood;
+    const [title, note] = state.busy ? ['Going through', 'Hang tight, nearly there.']
+      : files.length ? [`${n(files.length)} on the belt`, 'Drop more anywhere. Nothing leaves this device.']
+        : ready ? ['Drop your next bags here', `${n(ready)} ready to download below.`]
+          : ['Drop your bags here', 'Or click to choose files. Nothing leaves this device.'];
+    $('scan-title').textContent = title;
+    $('scan-note').textContent = note;
+    renderBoard();
   }
 
   // ----- targets and options -----
@@ -348,7 +389,9 @@ function main() {
 
   function renderTargets() {
     const files = usable();
-    $('target-panel').hidden = files.length === 0;
+    $('target-body').hidden = files.length === 0;
+    $('console-idle').hidden = files.length > 0;
+    $('target-heading').textContent = files.length === 0 ? 'What it takes' : `Turn ${files.length === 1 ? fitName(files[0].name, 24) : `${files.length} files`} into`;
     const kinds = [...new Set(files.map((f) => f.asKind ?? f.kind))];
     const list = commonConverters(kinds);
     const box = $('targets');
@@ -358,7 +401,7 @@ function main() {
     if (!list.length && files.length) {
       empty.textContent = kinds.length > 1
         ? `These files have nothing in common to convert to (${kinds.map((k) => KINDS[k].label).join(', ')}). Convert them in separate batches, or zip them together below.`
-        : `CONVERT can't convert ${KINDS[kinds[0]].label} files yet. If it's really another kind, pick it under the file's name.`;
+        : `CONVERT can't convert ${KINDS[kinds[0]].label} files yet. If it's really another kind, pick it next to the file's name.`;
     }
     if (!list.some((c) => c.id === state.targetId)) {
       const last = readStore(LAST_TARGET_KEY, {})[kinds.join(',')];
@@ -367,7 +410,7 @@ function main() {
     for (const g of groupConverters(list)) {
       const row = el('div', { class: 'target-row' });
       for (const c of g.items) {
-        const btn = el('button', { type: 'button', class: 'target', role: 'radio', text: c.label, title: c.hint });
+        const btn = el('button', { type: 'button', class: 'target', role: 'radio', title: c.hint }, el('i'), el('span', { text: c.label }));
         btn.setAttribute('aria-checked', String(c.id === state.targetId));
         btn.dataset.id = c.id;
         btn.addEventListener('click', () => pickTarget(c.id));
@@ -413,7 +456,7 @@ function main() {
     const button = $('convert');
     button.disabled = !c || state.busy || files.length === 0;
     button.classList.toggle('busy', state.busy);
-    $('convert-label').textContent = c ? `Convert ${files.length === 1 ? '1 file' : `${files.length} files`} to ${c.label}` : 'Convert';
+    $('convert-label').textContent = state.busy ? 'Going through' : !c ? 'Pick a format' : files.length === 1 ? 'Send it through' : `Send ${files.length} files through`;
     const zip = $('make-zip');
     zip.hidden = files.length === 0;
     zip.disabled = state.busy;
@@ -466,6 +509,8 @@ function main() {
     if (!c) return;
     state.store[c.id] = formValues(c);
     writeStore(OPTIONS_KEY, state.store);
+    for (const f of state.files) f.done = null; // converted with the old settings
+    renderBoard();
   }
 
   $('options-reset').addEventListener('click', () => {
@@ -495,6 +540,8 @@ function main() {
     let failed = 0;
     for (const f of files) {
       status.textContent = `Converting ${done + failed + 1} of ${files.length}: ${f.name}`;
+      state.scanning = f.id;
+      renderBoard();
       let result;
       try {
         const bytes = new Uint8Array(await f.file.arrayBuffer());
@@ -508,6 +555,7 @@ function main() {
         result = { name: f.name, error: message, source: f.name };
         failed++;
       }
+      f.done = { id: c.id, size: result.error ? null : result.size };
       state.results.unshift(result);
       renderResults();
       // Let the page breathe between big files.
@@ -517,7 +565,9 @@ function main() {
       ? `Converted ${done} of ${files.length}. ${failed === 1 ? '1 file' : `${failed} files`} couldn't be converted: see below.`
       : `Converted ${done === 1 ? '1 file' : `${done} files`} to ${c.label}.`;
     state.busy = false;
+    state.scanning = null;
     renderOptions();
+    $('results-panel').scrollIntoView({ block: 'nearest' });
   }
 
   function previewFor(r) {
@@ -1002,19 +1052,26 @@ function main() {
   });
 
   const choose = () => $('video-panel').hidden ? $('file-input').click() : video.choose();
-  $('top-choose').addEventListener('click', choose);
+
+  const blank = el('div', { class: 'flight' });
+  for (const key of Object.keys(FLAPS)) {
+    const cell = el('span', { class: `flaps file-${key}` });
+    setFlaps(cell, key === 'name' ? 'Waiting for files' : '', FLAPS[key]);
+    blank.append(cell);
+  }
+  $('flights-empty').append(blank, blank.cloneNode(true), blank.cloneNode(true));
+  for (const tile of $('flights-empty').querySelectorAll('.flight + .flight i')) tile.textContent = ' ';
 
   renderStats();
   renderMap(choose);
   showTool();
+  renderBelt();
   renderMachine();
   fetch('/health', { headers: { accept: 'application/json' } })
     .then((r) => r.json())
     .then((h) => {
       if (!h.version) return;
       $('version').textContent = `v${h.version}`;
-      $('side-version').textContent = `v${h.version}`;
-      $('brand-version').textContent = `/ ${h.version}`;
     })
     .catch(() => {});
   import('./pwa.js').then((m) => m.initPwa({ onArchive: (file) => addFiles([file]) })).catch(() => {});
@@ -1026,23 +1083,18 @@ function detectKindFromType(type) {
   return Object.keys(KINDS).find((k) => KINDS[k].group === 'image' && KINDS[k].mime === type) ?? 'any';
 }
 
-// ---------- the numbers, the sidebar's families and the map (all from the registry) ----------
+// ---------- the numbers, the families and the map (all from the registry) ----------
 
 function renderStats() {
   const $ = (id) => document.getElementById(id);
   const map = formatMap();
   const formats = map.flatMap((f) => f.kinds).filter((k) => k.id !== 'any');
   $('stat-conversions').textContent = String(CONVERTERS.length);
-  $('stat-conversions-sub').textContent = map.map((f) => f.label).join(' · ');
   $('stat-formats').textContent = String(formats.length);
-  const [amount, unit] = formatBytes(MAX_FILE_BYTES).split(' ');
-  $('stat-max').replaceChildren(document.createTextNode(`${amount} `), el('small', { text: unit }));
-  $('drop-max').textContent = formatBytes(MAX_FILE_BYTES);
-  $('map-kicker').textContent = `THE MAP / ${formats.length} FORMATS / ${CONVERTERS.length} CONVERSIONS`;
-  $('drop-formats').replaceChildren(...formats.map((k) => el('span', { class: `tag f-${familyOf(k.id)}`, text: k.name })));
+  $('stat-max').textContent = formatBytes(MAX_FILE_BYTES);
   $('family-nav').replaceChildren(...map.map((f) => {
-    const a = el('a', { class: 'nav-item', href: `#fam-${f.family}` });
-    a.append(icon(FAMILY_ICON[f.family]), el('span', { text: f.label }), el('span', { class: 'nav-extra', text: `${f.kinds.length}` }));
+    const a = el('a', { class: `f-${f.family}`, href: `#fam-${f.family}` });
+    a.append(icon(FAMILY_ICON[f.family]), el('span', { text: f.label }));
     a.setAttribute('aria-label', `${f.label}: ${f.kinds.length} formats`);
     return a;
   }));
@@ -1093,8 +1145,7 @@ function renderMap(choose) {
     box.classList.toggle('idle', !info);
     if (!info) {
       box.append(
-        el('span', { class: 'panel-kicker', text: 'NOTHING PICKED YET' }),
-        el('p', { class: 'readout-big mono', text: '?' }),
+        el('p', { class: 'readout-big', text: '?' }),
         el('p', { class: 'readout-lede', text: "Pick a format and I'll show you every way out of it. Hovering works too." }),
       );
       const legend = el('ul', { class: 'legend', 'aria-label': 'Families' });
@@ -1103,12 +1154,11 @@ function renderMap(choose) {
       return;
     }
     box.append(
-      el('span', { class: 'panel-kicker', text: `FROM / ${FAMILY_LABEL[info.family].toUpperCase()}` }),
       el('div', { class: 'readout-head' },
-        el('p', { class: `readout-big mono f-${info.family}`, text: info.name }),
+        el('p', { class: `readout-big f-${info.family}`, text: info.name }),
         el('p', { class: 'readout-label' }, el('span', { text: info.id === 'any' ? 'Any file at all' : info.label.toUpperCase() === info.name ? `${FAMILY_LABEL[info.family]} file` : info.label }), el('span', { class: 'readout-count', text: `${info.count} ${info.count === 1 ? 'way' : 'ways'} out` }))),
     );
-    box.append(el('p', { class: 'readout-sub', text: 'TURNS INTO' }));
+    box.append(el('p', { class: 'readout-sub', text: 'Turns into' }));
     const outs = el('ul', { class: 'outs', 'aria-label': `${info.label} turns into` });
     for (const k of info.formats) {
       const li = el('li', { class: `out f-${familyOf(k)}`, title: KINDS[k].label });
@@ -1117,7 +1167,7 @@ function renderMap(choose) {
     }
     box.append(outs);
     if (info.tools.length) {
-      box.append(el('p', { class: 'readout-sub', text: 'ALSO' }));
+      box.append(el('p', { class: 'readout-sub', text: 'Also' }));
       box.append(el('ul', { class: 'tools' }, ...info.tools.map((t) => el('li', { text: t }))));
     }
     const go = el('button', { type: 'button', class: 'ghost-btn readout-go' }, icon('i-upload'), el('span', { text: info.id === 'any' ? 'Got a file? Bring it' : `${info.name} in hand? Bring it` }));
