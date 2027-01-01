@@ -12,6 +12,7 @@
 
 import { KINDS, GROUPS, MAX_FILE_BYTES, convert, detectKind, formatBytes, makeInput, readOptions, decodeText, safeName, extensionOf, baseName, takesKind } from './convert/core.js';
 import { CONVERTERS, convertersFor, readableKinds, converterById } from './convert/index.js';
+import { outputSize, shownSize } from './convert/image.js';
 import { MAX_ARCHIVE_BYTES, ROW_STATE, archiveJob, archiveRows, archiveSummary, downloadLabel, isArchiveKind, listingNotes, mergeNotes, pickAll, plainMessage, selectionInfo, zipNameFor } from './archive-view.js';
 
 import { initVideo } from './video-view.js';
@@ -157,6 +158,15 @@ export function boardRow(file, target = null, scanning = null) {
   return scanning === null ? row(to, file.size, 'Ready', 'good') : row(to, file.size, 'Waiting');
 }
 
+/** "4032 × 3024 now, 1920 × 1440 after", or '' when the size isn't known or the format has no sizes. */
+export function sizeLine(pixels, converter, options) {
+  if (!pixels || !converter?.options?.some((o) => o.id === 'longSide')) return '';
+  const say = ({ width, height }) => `${width} × ${height}`;
+  const after = outputSize(pixels.width, pixels.height, options);
+  const limited = options.maxBytes > 0;
+  return say(after) === say(pixels) ? `${say(pixels)}, and it stays that size${limited ? ' if it fits' : ''}.` : `${say(pixels)} now, ${limited ? 'up to ' : ''}${say(after)} after.`;
+}
+
 // ---------- browser ----------
 
 function readStore(key, fallback) {
@@ -263,6 +273,7 @@ function main() {
       try {
         const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
         entry.kind = detectKind(entry.name, head);
+        if (KINDS[entry.kind]?.group === 'image') entry.pixels = shownSize(new Uint8Array(await file.slice(0, 1024 * 1024).arrayBuffer()));
         const limit = isArchiveKind(entry.kind) ? MAX_ARCHIVE_BYTES : MAX_FILE_BYTES;
         if (file.size > limit) entry.error = `Too big: ${formatBytes(file.size)}. The most is ${formatBytes(limit)}.`;
       } catch {
@@ -463,6 +474,7 @@ function main() {
     $('new-zip').disabled = $('zip-folder').disabled = state.busy;
     $('make-zip-label').textContent = files.length === 1 ? 'Make a zip of this file' : `Make a zip of these ${files.length} files`;
     renderMachine();
+    renderSize();
     const details = $('options');
     const form = $('options-form');
     form.replaceChildren();
@@ -504,6 +516,16 @@ function main() {
     return readOptions(c, raw);
   }
 
+  function renderSize() {
+    const c = converterById(state.targetId);
+    const files = usable();
+    // A picture read as something else (a PNG as text, say) has no size worth showing.
+    const pixels = files.length === 1 && !files[0].asKind ? files[0].pixels : null;
+    const text = c ? sizeLine(pixels, c, savedOptions(state.store, c)) : '';
+    $('target-size').textContent = text;
+    $('target-size').hidden = !text;
+  }
+
   function saveOptions() {
     const c = converterById(state.targetId);
     if (!c) return;
@@ -511,6 +533,7 @@ function main() {
     writeStore(OPTIONS_KEY, state.store);
     for (const f of state.files) f.done = null; // converted with the old settings
     renderBoard();
+    renderSize();
   }
 
   $('options-reset').addEventListener('click', () => {

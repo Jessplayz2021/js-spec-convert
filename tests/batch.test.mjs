@@ -21,12 +21,13 @@ test('batch uses one encoder, applies settings, isolates errors and budgets all 
   const count = await exportBatch(['one', 'bad', 'two'], options, {
     onRow(index, state, result) { results[index] = result?.name ?? state; },
     onProgress(n) { progress.push(n); },
-  }, async (id, { maxBytes, signal, onProgress, ...settings }) => {
+  }, async (id, { maxBytes, signal, onProgress, onRetry, ...settings }) => {
     assert.equal(busy, false);
     busy = true;
     assert.deepEqual(settings, options);
     assert.equal(maxBytes, MAX_VIDEO_BYTES - (id === 'one' ? 0 : 123));
     await Promise.resolve();
+    assert.equal(typeof onRetry, 'function');
     onProgress(0.5);
     busy = false;
     if (id === 'bad') throw new ConvertError('bad file');

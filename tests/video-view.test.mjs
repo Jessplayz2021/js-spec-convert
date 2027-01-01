@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimatedBytes, videoSizes, videoTime } from '../public/video-view.js';
+import { estimatedBytes, fitHint, videoSizes, videoTime } from '../public/video-view.js';
 import { AUDIO_BITRATE, RESOLUTIONS, videoBitrate } from '../public/convert/video.js';
 
 test('available choices never upscale or require an oversized canvas', () => {
@@ -26,4 +26,13 @@ test('estimates include the optional audio track and skip unknown durations', ()
   assert.ok(estimatedBytes(size, 10, 'small', false) < silent);
   assert.ok(estimatedBytes(size, 10, 'high', false) > silent);
   for (const n of [NaN, 0, Infinity]) assert.equal(estimatedBytes(size, n, 'balanced', true), null);
+});
+
+test('fitHint warns about a tight or impossible file size', () => {
+  const size = { width: 1920, height: 1080 };
+  const at = (targetBytes, seconds = 60) => fitHint(size, seconds, { quality: 'balanced', audio: true, targetBytes });
+  assert.deepEqual(at(0), { text: '', warning: false });
+  assert.equal(at(50_000_000).warning, false);
+  assert.match(at(5_000_000).text, /^Tight fit/);
+  assert.match(at(5_000_000, 7200).text, /too long/);
 });

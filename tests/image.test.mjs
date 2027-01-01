@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ConvertError, checkConverter, convert, makeInput, readOptions, encodeText } from '../public/convert/core.js';
 import {
   converters, fitWithin, halvingSteps, readImageSize, isAnimated, gifFrameCount, hasExif, svgInfo, setSvgSize,
-  hasTransparency, imageKindOf, IMAGE_INPUTS, MAX_PIXELS, ICO_SIZES,
+  hasTransparency, imageKindOf, encodeUnder, outputSize, isTurned, shownSize, IMAGE_INPUTS, MAX_PIXELS, ICO_SIZES,
 } from '../public/convert/image.js';
 import { encodeBmp, bmpRowSize, parseHexColour } from '../public/convert/bmp.js';
 import { makeIco } from '../public/convert/ico.js';
@@ -134,13 +134,13 @@ test('every image converter passes checkConverter, with unique img- ids', () => 
 });
 
 test('options: defaults, and form strings are read and clamped', () => {
-  assert.deepEqual(readOptions(byId['img-to-jpeg'], {}), { quality: 85, background: '#ffffff', maxWidth: 0, maxHeight: 0, enlarge: false });
-  assert.deepEqual(readOptions(byId['img-to-jpeg'], { quality: '500', background: '#FF0000', maxWidth: '-4', maxHeight: '99999', enlarge: 'on' }), { quality: 100, background: '#ff0000', maxWidth: 0, maxHeight: 16384, enlarge: true });
+  assert.deepEqual(readOptions(byId['img-to-jpeg'], {}), { maxBytes: 0, quality: 85, background: '#ffffff', longSide: 0, maxWidth: 0, maxHeight: 0, enlarge: false });
+  assert.deepEqual(readOptions(byId['img-to-jpeg'], { quality: '500', background: '#FF0000', maxWidth: '-4', maxHeight: '99999', enlarge: 'on' }), { maxBytes: 0, quality: 100, background: '#ff0000', longSide: 0, maxWidth: 0, maxHeight: 16384, enlarge: true });
   assert.deepEqual(readOptions(byId['img-to-ico'], { icoSizes: 'nonsense' }), { icoSizes: 'favicon' });
   assert.deepEqual(readOptions(byId['img-to-ico'], { icoSizes: 'all' }), { icoSizes: 'all' });
-  assert.deepEqual(Object.keys(readOptions(byId['img-to-png'])), ['maxWidth', 'maxHeight', 'enlarge']);
-  assert.deepEqual(Object.keys(readOptions(byId['img-to-webp'])), ['quality', 'maxWidth', 'maxHeight', 'enlarge']);
-  assert.deepEqual(Object.keys(readOptions(byId['img-to-bmp'])), ['background', 'maxWidth', 'maxHeight', 'enlarge']);
+  assert.deepEqual(Object.keys(readOptions(byId['img-to-png'])), ['maxBytes', 'longSide', 'maxWidth', 'maxHeight', 'enlarge']);
+  assert.deepEqual(Object.keys(readOptions(byId['img-to-webp'])), ['maxBytes', 'quality', 'longSide', 'maxWidth', 'maxHeight', 'enlarge']);
+  assert.deepEqual(Object.keys(readOptions(byId['img-to-bmp'])), ['background', 'longSide', 'maxWidth', 'maxHeight', 'enlarge']);
 });
 
 // ----- Pure helpers -----
@@ -608,4 +608,63 @@ test('the whole path with the real env shape and a fake window', async () => {
   const out = await convert(byId['img-to-png'], makeInput('x.png', 'image/png', png(10, 20)), {}, env);
   assert.equal(out.name, 'x.png');
   assert.deepEqual([...out.bytes.subarray(0, 8)], PNG_SIG);
+});
+
+// ----- File size limits and resolution presets -----
+
+test('outputSize: the preset limits the longest side, and the tighter limit wins', () => {
+  assert.deepEqual(outputSize(4032, 3024, { longSide: 1920 }), { width: 1920, height: 1440 });
+  assert.deepEqual(outputSize(3024, 4032, { longSide: 1920 }), { width: 1440, height: 1920 });
+  assert.deepEqual(outputSize(4032, 3024, { longSide: 1920, maxWidth: 800 }), { width: 800, height: 600 });
+  assert.deepEqual(outputSize(4032, 3024, { longSide: 800, maxWidth: 1920 }), { width: 800, height: 600 });
+  assert.deepEqual(outputSize(640, 480, { longSide: 1920 }), { width: 640, height: 480 }, 'never enlarged unless asked');
+  assert.deepEqual(outputSize(640, 480, {}), { width: 640, height: 480 });
+});
+
+// A made-up encoder whose files grow with the area and the quality.
+const sized = (log) => async (w, h, q = 100) => { log.push([w, h, q]); return { length: Math.round(w * h * q / 100) }; };
+
+test('encodeUnder: untouched when it fits, then quality, then resolution', async () => {
+  let log = [];
+  assert.deepEqual(await encodeUnder(100_000, { width: 100, height: 100, quality: 85 }, sized(log)), { bytes: { length: 8500 }, width: 100, height: 100, quality: 85 });
+  assert.equal(log.length, 1);
+  // 1000x1000 at 70 is exactly 700,000: the best quality that fits.
+  const q = await encodeUnder(700_000, { width: 1000, height: 1000, quality: 85 }, sized([]));
+  assert.deepEqual([q.width, q.height, q.quality], [1000, 1000, 70]);
+  const small = await encodeUnder(100_000, { width: 2000, height: 1000, quality: 85 }, sized([]));
+  assert.ok(small.bytes.length <= 100_000 && small.bytes.length > 80_000, String(small.bytes.length));
+  assert.ok(small.quality >= 50);
+  assert.ok(Math.abs(small.width / small.height - 2) < 0.02, 'keeps its shape');
+  // A quality already under the floor is never raised.
+  assert.equal((await encodeUnder(1000, { width: 100, height: 100, quality: 20 }, sized([]))).quality, 20);
+  // Lossless: only the resolution changes.
+  const png8 = await encodeUnder(250_000, { width: 1000, height: 1000 }, sized([]));
+  assert.ok(png8.width < 1000 && png8.bytes.length <= 250_000);
+  assert.equal(png8.quality, undefined);
+  await assert.rejects(encodeUnder(10, { width: 50, height: 50, quality: 85 }, async () => ({ length: 5000 })), /couldn't be made that small/);
+});
+
+test('a JPEG over its limit is redrawn smaller, and the result says what changed', async () => {
+  const env = fakeEnv({ width: 2000, height: 1000 });
+  env.encode = async (canvas, mime, quality) => {
+    env.log.encodes.push(quality);
+    const out = new Uint8Array(Math.round(canvas.width * canvas.height * quality / 2));
+    out.set([0xff, 0xd8, 0xff, 0xdb]);
+    return out;
+  };
+  const out = await run('img-to-jpeg', 'photo.png', png(2000, 1000), { maxBytes: 100_000 }, env);
+  assert.ok(out.bytes.length <= 100_000);
+  assert.match(out.notes.at(-1), /^To fit the file size, this lowered the quality from 85 to \d+ and shrank it to \d+x\d+\.$/);
+  assert.ok(env.log.canvases.every((c) => c.width === 0), 'every canvas is freed');
+  assert.equal(env.log.released, 1);
+});
+
+test('shownSize turns a portrait phone photo the right way up', () => {
+  const exif = (orientation) => [...str('Exif'), 0, 0, ...str('II'), 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, orientation, 0, 0, 0, 0, 0, 0, 0];
+  const photo = (orientation) => Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, exif(1).length + 2, ...exif(orientation), 0xff, 0xc0, 0, 17, 8, 3024 >> 8, 3024 & 255, 4032 >> 8, 4032 & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+  assert.equal(isTurned(photo(1)), false);
+  assert.equal(isTurned(photo(6)), true);
+  assert.deepEqual(shownSize(photo(1)), { width: 4032, height: 3024 });
+  assert.deepEqual(shownSize(photo(6)), { width: 3024, height: 4032 });
+  assert.equal(shownSize(encodeText('nope')), null);
 });

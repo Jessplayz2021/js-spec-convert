@@ -102,6 +102,13 @@
               <legend>Quality</legend>
               <div class="video-choices" id="video-quality"></div>
             </fieldset>
+            <div>
+              <div class="video-row">
+                <label for="video-fit">File size</label>
+                <select id="video-fit" class="kind-select"></select>
+              </div>
+              <p class="video-hint" id="video-fit-hint" aria-live="polite" hidden></p>
+            </div>
             <div class="video-row">
               <label for="video-format">Format</label>
               <select id="video-format" class="kind-select"></select>
@@ -184,6 +191,7 @@
               <p id="target-empty" class="notice" hidden></p>
               <div id="targets" class="targets" role="radiogroup" aria-labelledby="target-heading"></div>
               <p id="target-hint" class="hint" aria-live="polite"></p>
+              <p id="target-size" class="size-line" aria-live="polite" hidden></p>
 
               <details id="options" class="options" open hidden>
                 <summary>Settings</summary>

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ConvertError } from '../public/convert/core.js';
 import {
-  AUDIO_BITRATE, MAX_VIDEO_BYTES, QUALITY, RESOLUTIONS, resizeVideo, videoBitrate, videoDimensions, videoFormats,
+  AUDIO_BITRATE, MAX_VIDEO_BYTES, QUALITY, RESOLUTIONS, VIDEO_LIMITS, fitVideo, plannedRates, resizeVideo, videoBitrate, videoDimensions, videoFormats,
 } from '../public/convert/video.js';
 
 test('4K to each preset, in either orientation, preserving shape and even encoder dimensions', () => {
@@ -149,4 +149,58 @@ test('cancelling and crossing the output cap both discard partial recordings and
     assert.equal(log.paused, true);
     assert.equal(log.revoked, 'blob:video');
   }
+});
+
+test('a file size limit becomes a bitrate, and never raises the chosen quality', () => {
+  const size = { width: 1920, height: 1080 };
+  const wanted = videoBitrate(1920, 1080, 'balanced');
+  assert.deepEqual(plannedRates(size, 60, { quality: 'balanced' }), { video: wanted, audio: AUDIO_BITRATE });
+  for (const targetBytes of VIDEO_LIMITS.slice(1)) {
+    const r = plannedRates(size, 60, { quality: 'balanced', targetBytes });
+    assert.ok(r.video <= wanted);
+    assert.ok((r.video + r.audio) * 60 / 8 < targetBytes, `${targetBytes}`);
+  }
+  assert.equal(plannedRates(size, 60, { quality: 'balanced', targetBytes: 250_000_000 }).video, wanted);
+  assert.equal(plannedRates(size, 60, { quality: 'balanced', targetBytes: 10_000_000, audio: false }).audio, 0);
+  const half = plannedRates(size, 60, { quality: 'balanced', targetBytes: 10_000_000, squeeze: 0.5 });
+  assert.ok(half.video < plannedRates(size, 60, { quality: 'balanced', targetBytes: 10_000_000 }).video);
+  assert.throws(() => plannedRates(size, 7200, { quality: 'small', targetBytes: 5_000_000 }), /too long for that file size/);
+  assert.throws(() => plannedRates(size, Infinity, { quality: 'small', targetBytes: 5_000_000 }), /how long it is/);
+});
+
+test('the recorder gets the planned bitrates', async () => {
+  const { env, log } = browser();
+  await resizeVideo(file, { targetBytes: 5_000_000, quality: 'high' }, env);
+  const rates = plannedRates({ width: 1920, height: 1080 }, 10, { quality: 'high', targetBytes: 5_000_000 });
+  assert.equal(log.options.videoBitsPerSecond, rates.video);
+  assert.equal(log.options.audioBitsPerSecond, rates.audio);
+});
+
+test('fitVideo goes again once when the export is over, and is honest when it still is', async () => {
+  const encodeTo = (...sizes) => {
+    const calls = [];
+    const encode = async (_, options) => {
+      calls.push(options);
+      const size = sizes[calls.length - 1];
+      if (size instanceof Error) throw size;
+      return { blob: { size }, name: `try-${calls.length}` };
+    };
+    return { calls, encode };
+  };
+  let t = encodeTo(20);
+  assert.equal((await fitVideo(file, {}, t.encode)).name, 'try-1', 'no limit, no retry');
+  t = encodeTo(90);
+  assert.equal((await fitVideo(file, { targetBytes: 100 }, t.encode)).name, 'try-1');
+  const sizes = [];
+  t = encodeTo(200, 95);
+  let out = await fitVideo(file, { targetBytes: 100, onRetry: (n) => sizes.push(n) }, t.encode);
+  assert.deepEqual([out.name, out.over, sizes], ['try-2', false, [200]]);
+  assert.equal(t.calls[1].squeeze, 0.45);
+  out = await fitVideo(file, { targetBytes: 100 }, encodeTo(200, 150).encode);
+  assert.deepEqual([out.name, out.over], ['try-2', true]);
+  out = await fitVideo(file, { targetBytes: 100 }, encodeTo(200, 250).encode);
+  assert.deepEqual([out.name, out.over], ['try-1', true], 'keeps the smaller one');
+  out = await fitVideo(file, { targetBytes: 100 }, encodeTo(200, new ConvertError('no')).encode);
+  assert.deepEqual([out.name, out.over], ['try-1', true]);
+  await assert.rejects(fitVideo(file, { targetBytes: 100 }, encodeTo(200, new DOMException('x', 'AbortError')).encode), { name: 'AbortError' });
 });

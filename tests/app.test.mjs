@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers.mjs';
-import { commonConverters, groupConverters, uniqueNames, sizeChange, pastedName, savedOptions, FAMILIES, familyOf, shortName, becomes, formatMap, machineSteps, boardRow } from '../public/app.js';
+import { commonConverters, groupConverters, uniqueNames, sizeChange, pastedName, savedOptions, FAMILIES, familyOf, shortName, becomes, formatMap, machineSteps, boardRow, sizeLine } from '../public/app.js';
 import { fitName } from '../public/belt.js';
 import { CONVERTERS, convertersFor } from '../public/convert/index.js';
 import { GROUPS, KINDS } from '../public/convert/core.js';
@@ -171,4 +171,15 @@ test('the manifest and icons: installable, and the PNGs match tools/make-icons.m
     assert.ok(onDisk.equals(draw(size)), `icon-${size}.png is out of date: run npm run icons`);
     assert.ok(manifest.icons.some((i) => i.sizes === `${size}x${size}`));
   }
+});
+
+test('sizeLine: the resolution in and out, only where a format has sizes', () => {
+  const jpeg = CONVERTERS.find((c) => c.to === 'jpeg');
+  const ico = CONVERTERS.find((c) => c.to === 'ico');
+  const pixels = { width: 4032, height: 3024 };
+  assert.equal(sizeLine(pixels, jpeg, { longSide: 1920 }), '4032 × 3024 now, 1920 × 1440 after.');
+  assert.equal(sizeLine(pixels, jpeg, { longSide: 1920, maxBytes: 500000 }), '4032 × 3024 now, up to 1920 × 1440 after.');
+  assert.equal(sizeLine(pixels, jpeg, {}), '4032 × 3024, and it stays that size.');
+  assert.equal(sizeLine(pixels, ico, {}), '');
+  assert.equal(sizeLine(null, jpeg, {}), '');
 });
