@@ -194,6 +194,33 @@ export function hasExif(bytes) {
   return false;
 }
 
+/** True when a JPEG's EXIF says to turn it a quarter: phones save portrait photos on their side. */
+export function isTurned(bytes) {
+  if (detectKind('', bytes) !== 'jpeg') return false;
+  for (const s of jpegSegments(bytes)) {
+    if (s.marker !== 0xe1 || ascii(bytes, s.start, s.start + 6) !== 'Exif\0\0') continue;
+    const tiff = bytes.subarray(s.start + 6, s.end);
+    if (tiff.length < 14) return false;
+    const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
+    const little = ascii(tiff, 0, 2) === 'II';
+    const at = view.getUint32(4, little);
+    if (at + 2 > tiff.length) return false;
+    const count = view.getUint16(at, little);
+    for (let i = 0; i < count && at + 14 + i * 12 <= tiff.length; i++) {
+      const entry = at + 2 + i * 12;
+      if (view.getUint16(entry, little) === 0x0112) return view.getUint16(entry + 8, little) >= 5;
+    }
+    return false;
+  }
+  return false;
+}
+
+/** readImageSize, the way up it's shown. */
+export function shownSize(bytes) {
+  const size = readImageSize(bytes);
+  return size && isTurned(bytes) ? { width: size.height, height: size.width } : size;
+}
+
 const SVG_ROOT = /<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/i;
 const svgAttr = (tag, name) => {
   const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag);
@@ -399,7 +426,33 @@ function sizeNotes(src, opts, notes) {
 // ---------------------------------------------------------------------------------------------
 // Options and converters
 
+const KB = 1000;
+const MB = 1000 * KB;
+const sizeChoice = (n) => ({ value: n, label: `Under ${n >= MB ? `${n / MB} MB` : `${n / KB} KB`}` });
+
 const OPT = {
+  longSide: {
+    id: 'longSide',
+    label: 'Resolution (longest side)',
+    type: 'select',
+    choices: [
+      { value: 0, label: 'As it is' },
+      { value: 3840, label: '4K (3840)' },
+      { value: 2560, label: '1440p (2560)' },
+      { value: 1920, label: '1080p (1920)' },
+      { value: 1280, label: '720p (1280)' },
+      { value: 800, label: 'Small (800)' },
+      { value: 400, label: 'Thumbnail (400)' },
+    ],
+    default: 0,
+  },
+  maxBytes: {
+    id: 'maxBytes',
+    label: 'File size',
+    type: 'select',
+    choices: [{ value: 0, label: 'Any size' }, ...[100 * KB, 250 * KB, 500 * KB, MB, 2 * MB, 5 * MB, 10 * MB].map(sizeChoice)],
+    default: 0,
+  },
   maxWidth: { id: 'maxWidth', label: 'Max width (pixels, 0 keeps it)', type: 'number', min: 0, max: MAX_SIDE, step: 1, default: 0 },
   maxHeight: { id: 'maxHeight', label: 'Max height (pixels, 0 keeps it)', type: 'number', min: 0, max: MAX_SIDE, step: 1, default: 0 },
   enlarge: { id: 'enlarge', label: 'Allow enlarging', type: 'checkbox', default: false },
@@ -416,7 +469,57 @@ const OPT = {
     default: 'favicon',
   },
 };
-const SIZE_OPTIONS = [OPT.maxWidth, OPT.maxHeight, OPT.enlarge];
+const SIZE_OPTIONS = [OPT.longSide, OPT.maxWidth, OPT.maxHeight, OPT.enlarge];
+
+/** The limits an image converter's options set: the preset and the two maximums, whichever is smaller. */
+function limitsOf(opts) {
+  const tighter = (a, b) => (a && b ? Math.min(a, b) : a || b);
+  const side = opts.longSide ?? 0;
+  return {
+    maxWidth: tighter(side, Math.round(opts.maxWidth ?? 0)),
+    maxHeight: tighter(side, Math.round(opts.maxHeight ?? 0)),
+    enlarge: opts.enlarge === true,
+  };
+}
+
+/** The size a width x height picture comes out at with these options, before any file size limit. */
+export function outputSize(width, height, opts) {
+  const { maxWidth, maxHeight, enlarge } = limitsOf(opts);
+  const size = fitWithin(width, height, maxWidth, maxHeight, enlarge);
+  return { width: size.width, height: size.height };
+}
+
+/** The lowest quality a file size limit may use before it shrinks the picture instead. */
+const LOWEST_QUALITY = 50;
+
+/**
+ * Encodes under `limit` bytes. It lowers the quality first (when the format has one), then the
+ * resolution. `encode(width, height, quality)` -> bytes. -> { bytes, width, height, quality }
+ */
+export async function encodeUnder(limit, { width, height, quality }, encode) {
+  const first = await encode(width, height, quality);
+  if (first.length <= limit) return { bytes: first, width, height, quality };
+  const floor = quality === undefined ? undefined : Math.min(quality, LOWEST_QUALITY);
+  let smallest = floor === quality ? first : await encode(width, height, floor);
+  for (let tries = 0; smallest.length > limit; tries++) {
+    if (tries === 10 || (width === 1 && height === 1)) throw new ConvertError("This picture couldn't be made that small. Pick a bigger file size.");
+    const scale = Math.min(0.9, Math.sqrt(limit / smallest.length) * 0.97);
+    width = Math.max(1, Math.floor(width * scale));
+    height = Math.max(1, Math.floor(height * scale));
+    smallest = await encode(width, height, floor);
+  }
+  let best = { bytes: smallest, width, height, quality: floor };
+  // The best quality that still fits.
+  for (let low = floor, high = quality; high - low > 1; ) {
+    const middle = Math.floor((low + high) / 2);
+    const bytes = await encode(width, height, middle);
+    if (bytes.length <= limit) {
+      best = { bytes, width, height, quality: middle };
+      low = middle;
+    } else high = middle;
+  }
+  return best;
+}
 
 /** One output format: PNG, JPEG, WebP or BMP. */
 function rasterConverter({ id, to, label, hint, options, quality = false, flatten = false, bmp = false }) {
@@ -431,22 +534,24 @@ function rasterConverter({ id, to, label, hint, options, quality = false, flatte
     async run(input, opts, env) {
       const notes = [];
       const kind = imageKindOf(input);
-      const maxW = Math.round(opts.maxWidth ?? 0);
-      const maxH = Math.round(opts.maxHeight ?? 0);
-      const enlarge = opts.enlarge === true;
-      const src = await openSource(input, env, kind, notes, (w, h) => fitWithin(w, h, maxW, maxH, enlarge));
+      const src = await openSource(input, env, kind, notes, (w, h) => outputSize(w, h, opts));
       let canvas = null;
-      try {
-        sizeNotes(src, { maxWidth: maxW, maxHeight: maxH, enlarge }, notes);
-        const { width, height } = src.target;
+      let ctx = null;
+      function draw(width, height) {
+        if (canvas) freeCanvas(canvas);
         canvas = env.newCanvas(width, height);
-        const ctx = context(canvas);
+        ctx = context(canvas);
         if (flatten) {
           ctx.fillStyle = opts.background;
           ctx.fillRect(0, 0, width, height);
-          if (CAN_BE_TRANSPARENT.has(kind)) notes.push(`Any transparent areas were filled with ${opts.background}.`);
         }
         drawScaled(env, ctx, src, 0, 0, width, height);
+      }
+      try {
+        sizeNotes(src, limitsOf(opts), notes);
+        const { width, height } = src.target;
+        if (flatten && CAN_BE_TRANSPARENT.has(kind)) notes.push(`Any transparent areas were filled with ${opts.background}.`);
+        draw(width, height);
 
         if (bmp) {
           let data;
@@ -458,8 +563,18 @@ function rasterConverter({ id, to, label, hint, options, quality = false, flatte
           if (hasTransparency(data)) notes.push(`Transparency was filled with ${opts.background}.`);
           return { bytes: encodeBmp(width, height, data, opts.background), notes };
         }
-        const q = quality ? Math.round(opts.quality) / 100 : undefined;
-        return { bytes: await encodeAs(env, canvas, to, q), notes };
+        const q = quality ? Math.round(opts.quality) : undefined;
+        const save = (value) => encodeAs(env, canvas, to, value === undefined ? undefined : value / 100);
+        if (!opts.maxBytes) return { bytes: await save(q), notes };
+        const fit = await encodeUnder(opts.maxBytes, { width, height, quality: q }, (w, h, value) => {
+          if (canvas.width !== w || canvas.height !== h) draw(w, h);
+          return save(value);
+        });
+        const changes = [];
+        if (fit.quality !== q) changes.push(`lowered the quality from ${q} to ${fit.quality}`);
+        if (fit.width !== width || fit.height !== height) changes.push(`shrank it to ${fit.width}x${fit.height}`);
+        if (changes.length) notes.push(`To fit the file size, this ${changes.join(' and ')}.`);
+        return { bytes: fit.bytes, notes };
       } finally {
         if (canvas) freeCanvas(canvas);
         src.img.release?.();
@@ -518,14 +633,14 @@ export const converters = Object.freeze([
     to: 'png',
     label: 'PNG',
     hint: 'Sharp and lossless, and keeps transparency.',
-    options: SIZE_OPTIONS,
+    options: [OPT.maxBytes, ...SIZE_OPTIONS],
   }),
   rasterConverter({
     id: 'img-to-jpeg',
     to: 'jpeg',
     label: 'JPEG',
     hint: 'Small files for photos, with no transparency.',
-    options: [OPT.quality, OPT.background, ...SIZE_OPTIONS],
+    options: [OPT.maxBytes, OPT.quality, OPT.background, ...SIZE_OPTIONS],
     quality: true,
     flatten: true,
   }),
@@ -534,7 +649,7 @@ export const converters = Object.freeze([
     to: 'webp',
     label: 'WebP',
     hint: 'Smaller than JPEG, and keeps transparency.',
-    options: [OPT.quality, ...SIZE_OPTIONS],
+    options: [OPT.maxBytes, OPT.quality, ...SIZE_OPTIONS],
     quality: true,
   }),
   rasterConverter({

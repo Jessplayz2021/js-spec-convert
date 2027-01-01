@@ -19,7 +19,7 @@
 
 #video-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 #video-options { display: grid; gap: 16px; }
-#video-options legend, #video-options label[for="video-format"] {
+#video-options legend, #video-options label[for="video-format"], #video-options label[for="video-fit"] {
   padding: 0; font-size: 19px; font-weight: 800;
 }
 .video-choices { display: grid; gap: 12px 9px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
@@ -40,7 +40,7 @@
 .video-hint { margin-top: 9px; font-size: 16px; color: var(--muted); line-height: 1.5; }
 .video-row { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
 .video-row .opt.check { margin-left: auto; gap: 5px; }
-#video-limit.warning { color: var(--danger); }
+#video-limit.warning, #video-fit-hint.warning { color: var(--danger); }
 #video-progress { width: 100%; min-height: 50px; }
 #video-meter { flex: 1; min-width: 40px; height: 12px; accent-color: var(--accent); }
 #video-percent { color: var(--accent); font-size: 16px; }

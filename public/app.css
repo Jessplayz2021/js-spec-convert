@@ -160,6 +160,7 @@ a { color: var(--accent-hi); }
 .target[aria-checked="true"] i { background: var(--lamp); box-shadow: 0 0 10px 3px var(--image); }
 .target:active, .go-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: none; }
 .hint { margin-top: 18px; min-height: 1.4em; }
+.size-line { margin-top: 8px; color: var(--accent-hi); }
 .notice { background: #4a3a08; border-radius: 8px; padding: 12px 14px 9px; margin-bottom: 14px; }
 .notice.bad { background: #6b231b; }
 .options { margin-top: 14px; border-top: 2px solid #55636e; padding-top: 8px; }

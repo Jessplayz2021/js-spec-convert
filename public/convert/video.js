@@ -30,6 +30,27 @@ export function videoBitrate(width, height, quality) {
   return Math.round(Math.max(160_000, width * height) * bitsPerPixel[quality]);
 }
 
+/** File size limits on offer, in bytes. 0 is no limit. */
+export const VIDEO_LIMITS = Object.freeze([0, 5, 10, 25, 50, 100, 250].map((mb) => mb * 1_000_000));
+
+/**
+ * The bitrates that should bring `duration` seconds in under `targetBytes`, with some headroom
+ * because encoders drift: { video, audio } in bits per second. The quality's own rate is the most
+ * it uses. `squeeze` below 1 asks for less, for a second try.
+ */
+export function plannedRates({ width, height }, duration, { quality, audio = true, targetBytes = 0, squeeze = 1 }) {
+  const wanted = videoBitrate(width, height, quality);
+  if (!targetBytes) return { video: wanted, audio: audio ? AUDIO_BITRATE : 0 };
+  if (!Number.isFinite(duration) || duration <= 0) {
+    throw new ConvertError("This video doesn't say how long it is, so CONVERT can't aim for a file size. Choose Any size.");
+  }
+  const total = targetBytes * 8 * 0.9 * squeeze / duration;
+  const sound = audio ? Math.round(Math.min(AUDIO_BITRATE, Math.max(32_000, total * 0.15))) : 0;
+  const video = Math.round(Math.min(wanted, total - sound));
+  if (video < 50_000) throw new ConvertError('This video is too long for that file size. Pick a bigger one.');
+  return { video, audio: sound };
+}
+
 // Prefer H.264 with AAC for MP4 where available. Some Chromium builds only encode Opus.
 function recordingType(format, audio, recorder) {
   const types = format === 'mp4'
@@ -50,6 +71,7 @@ const encodeError = () => new ConvertError('This browser could not save the vide
 /** onProgress receives a fraction from 0 to 1. Stop with an AbortSignal. */
 export async function resizeVideo(file, {
   resolution = '1080', quality = 'balanced', format = 'webm', audio = true, fast = false, signal, onProgress, maxBytes = MAX_VIDEO_BYTES,
+  targetBytes = 0, squeeze = 1,
 } = {}, env = globalThis) {
   if (signal?.aborted) throw cancelled();
   if (!(file instanceof Blob) || !file.size) throw new ConvertError('Choose a video file.');
@@ -95,7 +117,8 @@ export async function resizeVideo(file, {
       video.onloadeddata = () => {
         try {
           const { width, height } = videoDimensions(video.videoWidth, video.videoHeight, resolution);
-          const videoBitsPerSecond = videoBitrate(width, height, quality);
+          const rates = plannedRates({ width, height }, video.duration, { quality, audio, targetBytes, squeeze });
+          const videoBitsPerSecond = rates.video;
           canvas.width = width;
           canvas.height = height;
           const context = canvas.getContext('2d', { alpha: false });
@@ -140,7 +163,7 @@ export async function resizeVideo(file, {
           hasAudio = stream.getAudioTracks().length > 0;
           const mimeType = recordingType(format, hasAudio, MediaRecorder);
           if (!mimeType) throw encodeError();
-          recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond, audioBitsPerSecond: AUDIO_BITRATE });
+          recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond, audioBitsPerSecond: rates.audio || AUDIO_BITRATE });
           recorder.onerror = () => reject(encodeError());
           recorder.ondataavailable = ({ data }) => {
             bytes += data.size;
@@ -207,4 +230,25 @@ export async function resizeVideo(file, {
     URL.revokeObjectURL(url);
     canvas.width = canvas.height = 0;
   }
+}
+
+/**
+ * resizeVideo with a file size to aim for (`targetBytes`, 0 for none). If the first export is over,
+ * it goes again once at a lower bitrate and keeps the smaller one. The result's `over` is true
+ * when even that one missed.
+ */
+export async function fitVideo(file, { onRetry, ...options } = {}, encode = resizeVideo) {
+  const target = options.targetBytes ?? 0;
+  const first = await encode(file, options);
+  if (!target || first.blob.size <= target) return first;
+  onRetry?.(first.blob.size);
+  let best = first;
+  try {
+    const second = await encode(file, { ...options, squeeze: target / first.blob.size * 0.9 });
+    if (second.blob.size < first.blob.size) best = second;
+  } catch (error) {
+    // The first export is still good, unless it was stopped.
+    if (!(error instanceof ConvertError)) throw error;
+  }
+  return { ...best, over: best.blob.size > target };
 }

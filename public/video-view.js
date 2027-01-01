@@ -2,7 +2,7 @@
 import { canAccelerate } from './convert/fast-webm.js';
 import { ConvertError, formatBytes } from './convert/core.js';
 import {
-  AUDIO_BITRATE, MAX_VIDEO_BYTES, QUALITY, RESOLUTIONS, resizeVideo, videoBitrate, videoDimensions, videoFormats,
+  MAX_VIDEO_BYTES, QUALITY, RESOLUTIONS, VIDEO_LIMITS, fitVideo, plannedRates, videoDimensions, videoFormats,
 } from './convert/video.js';
 
 const qualityLabel = { small: 'Smaller file', balanced: 'Balanced', high: 'High' };
@@ -32,9 +32,26 @@ export function videoTime(seconds) {
 }
 
 /** An estimate from the target rate. The browser controls actual compression. */
-export function estimatedBytes({ width, height }, duration, quality, audio) {
+export function estimatedBytes(size, duration, quality, audio, targetBytes = 0) {
   if (!Number.isFinite(duration) || duration <= 0) return null;
-  return Math.ceil((videoBitrate(width, height, quality) + (audio ? AUDIO_BITRATE : 0)) * duration / 8);
+  const rates = plannedRates(size, duration, { quality, audio, targetBytes });
+  return Math.ceil((rates.video + rates.audio) * duration / 8);
+}
+
+/** What to say about a file size limit: { text, warning }. */
+export function fitHint(size, duration, { quality, audio, targetBytes }) {
+  const plain = { text: 'If the first export comes out too big, it goes again once at a lower quality.', warning: false };
+  if (!targetBytes) return { text: '', warning: false };
+  if (!size) return plain;
+  let rates;
+  try {
+    rates = plannedRates(size, duration, { quality, audio, targetBytes });
+  } catch (error) {
+    if (!(error instanceof ConvertError)) throw error;
+    return { text: error.message, warning: true };
+  }
+  const tight = rates.video < 0.6 * Math.max(160_000, size.width * size.height);
+  return tight ? { text: 'Tight fit for this resolution, so it may look blocky. A lower one should look cleaner.', warning: true } : plain;
 }
 
 // Native radios give keyboard navigation as well as a visible selection.
@@ -59,7 +76,7 @@ export const MAX_BATCH = 20;
 
 // Process sequentially so only one decoder and one encoder run at a time.
 // Progress and successful downloads survive bad inputs or a cancelled tail.
-export async function exportBatch(files, options, { signal, onRow, onProgress } = {}, encode = resizeVideo) {
+export async function exportBatch(files, options, { signal, onRow, onProgress } = {}, encode = fitVideo) {
   if (!files.length || files.length > MAX_BATCH) throw new ConvertError(`Choose 1–${MAX_BATCH} videos.`);
   let remaining = MAX_VIDEO_BYTES;
   let completed = 0;
@@ -71,6 +88,7 @@ export async function exportBatch(files, options, { signal, onRow, onProgress } 
       const result = await encode(file, {
         ...options, maxBytes: remaining, signal,
         onProgress: (fraction) => onProgress?.((index + fraction) / files.length, index),
+        onRetry: () => onRow?.(index, 'Going again, smaller'),
       });
       if (signal?.aborted) break;
       if (result.blob.size > remaining) throw new ConvertError('Export limit reached. Try a smaller batch.');
@@ -99,6 +117,7 @@ export function initVideo() {
   }, '1080');
   const quality = choices($('quality'), QUALITY, (q) => qualityLabel[q], 'balanced');
   for (const format of formats) $('format').add(new Option(formatLabel[format], format));
+  for (const limit of VIDEO_LIMITS) $('fit').add(new Option(limit ? `Under ${limit / 1_000_000} MB` : 'Any size', String(limit)));
 
   let sources = [];
   let previewIndex = 0;
@@ -122,6 +141,7 @@ export function initVideo() {
       format: $('format').value,
       audio: $('audio').checked,
       fast: $('fast').checked,
+      targetBytes: Number($('fit').value),
     };
   }
 
@@ -136,7 +156,15 @@ export function initVideo() {
       : 'Keeps the shape of your video. Larger resolutions are disabled.';
     $('action').textContent = batch ? `Export ${sources.length} videos` : 'Export video';
     const size = sizes.get(opts.resolution) ?? (batch ? sizes.get('original') : null);
-    const bytes = size && estimatedBytes(size, preview.duration, opts.quality, opts.audio);
+    const hint = fitHint(size, preview.duration, opts);
+    message('fit-hint', hint.text);
+    $('fit-hint').classList.toggle('warning', hint.warning);
+    let bytes = null;
+    try {
+      bytes = size && estimatedBytes(size, preview.duration, opts.quality, opts.audio, opts.targetBytes);
+    } catch (error) {
+      if (!(error instanceof ConvertError)) throw error; // the hint has said why
+    }
     $('size').textContent = size
       ? sizeLabel(size) + (bytes ? ' · about ' + formatBytes(bytes) : '')
       : 'Choose your settings';
@@ -170,7 +198,7 @@ export function initVideo() {
       row.link.href = url;
       row.link.download = result.name;
       row.link.hidden = false;
-      row.state.textContent = `${sizeLabel(result)} · ${formatBytes(result.blob.size)} · ${result.hasAudio ? 'With sound' : 'No sound'}`;
+      row.state.textContent = `${sizeLabel(result)} · ${formatBytes(result.blob.size)} · ${result.hasAudio ? 'With sound' : 'No sound'}${result.over ? ' · Over your limit' : ''}`;
     }
   }
 
@@ -311,13 +339,17 @@ export function initVideo() {
         });
         if (job.signal.aborted) {
           for (const row of rows) {
-            if (['Waiting', 'Exporting'].includes(row.state.textContent)) row.state.textContent = 'Stopped';
+            if (['Waiting', 'Exporting', 'Going again, smaller'].includes(row.state.textContent)) row.state.textContent = 'Stopped';
           }
         }
         $('status').textContent = `${job.signal.aborted ? 'Stopped. ' : ''}${completed} of ${sources.length} ready. See the queue for each file.`;
         return;
       }
-      const result = await resizeVideo(source, { ...settings(), signal: job.signal, onProgress: progress });
+      const wanted = settings();
+      const result = await fitVideo(source, {
+        ...wanted, signal: job.signal, onProgress: progress,
+        onRetry: (bytes) => { $('status').textContent = `That came out at ${formatBytes(bytes)}. Going again at a lower quality.`; },
+      });
       resultURL = URL.createObjectURL(result.blob);
       $('download').href = resultURL;
       $('download').download = result.name;
@@ -328,6 +360,7 @@ export function initVideo() {
       $('status').textContent = $('audio').checked && !result.hasAudio
         ? 'Video ready. No playable audio track was found.'
         : 'Video ready to download.';
+      if (result.over) message('error', `This is still over ${wanted.targetBytes / 1_000_000} MB after two tries. Try a lower resolution.`);
     } catch (error) {
       if (error.name === 'AbortError') $('status').textContent = 'Export stopped.';
       else {

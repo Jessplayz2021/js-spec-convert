@@ -43,6 +43,8 @@ The format map covers 58 conversions in three groups. Video and archives have de
 
 Choose **Video quality**, or drop up to 20 videos together into Convert. Choose **Original**, **4K (2160p)**, **1440p**, **1080p**, **720p**, **480p** or **360p**, then **Smaller file**, **Balanced** or **High**. The defaults are 1080p and Balanced when the source is large enough. The short edge sets the size for both landscape and portrait. For one clip, presets that would enlarge it are disabled. In a batch each source is capped at its original size.
 
+**File size** aims to keep each clip under 5 to 250 MB. CONVERT works out the bitrate from the clip's length, and your quality setting is the most it uses. The browser does the compressing, so the result can't be exact. If the first export is over, it goes again once at a lower bitrate, and tells you if that one is over too.
+
 **Keep sound** is on by default. Export to MP4 or WebM, depending on which codecs the browser supports. Choose **Export video**, keep the window visible, then **Download** the new copy. The standard export plays and records each clip in real time, up to 30 fps. Timing and frame rate can vary under load. The size shown is an estimate. Video input streams from your file without the normal 100 MB cap. Output is held in memory and limited to 512 MB. Extra audio tracks, subtitles, HDR and metadata may be lost. Use **Stop** to discard an export in progress.
 
 **Batch** processes one clip at a time. The settings apply to every clip, and the preview and estimate refer to the first playable one. Each success has a numbered download. Failed files show an error and the next clip runs. The 512 MB output limit covers the whole batch. Stop keeps finished downloads. Save them before replacing the selection or exporting again.
@@ -55,11 +57,13 @@ From PNG, JPEG, WebP, GIF, BMP, ICO, SVG and AVIF to:
 
 | To | Options | Good for |
 |---|---|---|
-| PNG | max width/height, allow enlarging | Sharp and lossless, keeps transparency |
-| JPEG | quality, background colour, max width/height | Small photos |
-| WebP | quality, max width/height | Smaller than JPEG, keeps transparency |
-| BMP | background colour, max width/height | Older programs |
+| PNG | file size, resolution, max width/height, allow enlarging | Sharp and lossless, keeps transparency |
+| JPEG | file size, quality, background colour, resolution, max width/height | Small photos |
+| WebP | file size, quality, resolution, max width/height | Smaller than JPEG, keeps transparency |
+| BMP | background colour, resolution, max width/height | Older programs |
 | Icon (ICO) | sizes: favicon (16, 32, 48) or all (16 to 256) | Favicons and Windows icons |
+
+**File size** keeps a picture under a limit, from 100 KB to 10 MB. JPEG and WebP lower the quality first, no further than 50, then shrink the picture. PNG is lossless, so it only shrinks. **Resolution** sets the longest side, and the smaller of that and the maximum width or height wins.
 
 - The browser does the drawing (a canvas), so what can be **read** depends on the browser: AVIF needs a recent one. Saving WebP needs Chrome, Edge or Firefox: if a browser would quietly save something else (Safari makes PNG), CONVERT says so instead of mislabelling the file.
 - Big shrinks are done in halving steps, so they don't look jagged. Nothing is ever enlarged unless you tick **Allow enlarging**.
